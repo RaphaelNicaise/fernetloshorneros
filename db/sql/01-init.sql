@@ -221,3 +221,36 @@ CREATE TABLE IF NOT EXISTS email_campania_destinatarios (
   INDEX idx_destinatarios_campania_estado (campania_id, estado),
   INDEX idx_destinatarios_estado (estado)
 );
+
+-- Conexión MCP (asistentes de IA como Claude): tokens de acceso y registro de acciones revertibles
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  token_prefix VARCHAR(20) NOT NULL,
+  permisos ENUM('lectura','escritura') NOT NULL DEFAULT 'lectura',
+  activo BOOLEAN NOT NULL DEFAULT TRUE,
+  ultimo_uso TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  revocado_at TIMESTAMP NULL DEFAULT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mcp_acciones (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  token_id INT NULL,
+  herramienta VARCHAR(64) NOT NULL,
+  descripcion VARCHAR(500) NOT NULL,
+  parametros LONGTEXT NOT NULL,
+  estado ENUM('pendiente','ejecutada','rechazada','revertida','fallida','expirada') NOT NULL,
+  requiere_aprobacion BOOLEAN NOT NULL DEFAULT FALSE,
+  snapshot_antes LONGTEXT NULL,
+  snapshot_despues LONGTEXT NULL,
+  resultado TEXT NULL,
+  error TEXT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  resuelta_at TIMESTAMP NULL DEFAULT NULL,
+  revertida_at TIMESTAMP NULL DEFAULT NULL,
+  INDEX idx_mcp_acciones_estado (estado, created_at),
+  INDEX idx_mcp_acciones_token (token_id, created_at),
+  FOREIGN KEY (token_id) REFERENCES mcp_tokens(id) ON DELETE SET NULL
+);

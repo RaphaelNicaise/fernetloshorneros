@@ -179,3 +179,11 @@ El proceso de compra en la tienda pública (ruta `/cart` y `/payment`) está dis
    - El webhook del backend intercepta el pago, valida la firma, y actualiza el estado del pedido en la base de datos a "Aprobado".
    - Dispara el envío automático del **Email Transaccional** (vía Resend/Nodemailer) avisándole al cliente que su compra fue exitosa, inyectando los detalles del pedido en la plantilla correspondiente.
    - El usuario es redirigido de vuelta a la página de éxito de la tienda, visualizando su número de pedido y los pasos a seguir.
+## Conexión MCP (Claude y otros asistentes)
+
+El backend expone un servidor [MCP](https://modelcontextprotocol.io) en `POST /api/mcp` (Streamable HTTP, sin estado) para consultar y operar la tienda desde un chat. Se gestiona desde **Admin → Configuración → MCP**.
+
+- **Autenticación:** tokens por conexión (`flh_mcp_…`), guardados solo como hash SHA-256. Se envían como `Authorization: Bearer <token>` o en la URL (`/api/mcp/<token>`) para clientes que solo aceptan una URL, como los conectores personalizados de Claude.ai. Cada token es de *solo lectura* o *lectura y escritura* y se puede revocar en cualquier momento. El interruptor general (`mcp_enabled`) corta todo el acceso.
+- **Acciones de escritura** (`backend/src/mcp/actions.ts`): cada una guarda un snapshot antes/después en `mcp_acciones` y se puede revertir. Al revertir se detectan conflictos: si el dato cambió después de la acción, no se pisa salvo que el admin elija "forzar".
+- **Aprobación humana:** las acciones sensibles (precios, estados de producto, cupones, cancelar pedidos, emails a clientes, configuración, lote actual) quedan `pendiente` hasta que un admin las aprueba en el panel. Vencen a las 24 h. Opcionalmente se puede exigir aprobación para toda escritura.
+- **Bloqueado siempre:** borrar entidades, emails masivos/campañas, backups, pagos/reembolsos y credenciales no están expuestos.

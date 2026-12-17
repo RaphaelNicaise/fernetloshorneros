@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { api, API_BASE_URL, fetchLocalidades, type Localidad } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Building2, Check, ChevronsUpDown, Download, Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
+import McpSection from './McpSection';
 
 interface CityCostRule {
   id: string;
@@ -904,6 +905,9 @@ export default function ConfigPage() {
             </Button>
           </div>
         </div>
+
+        {/* MCP: conexión con Claude y otros asistentes */}
+        <McpSection />
 
       </div>
     </div>

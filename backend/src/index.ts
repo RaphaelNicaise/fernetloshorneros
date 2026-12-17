@@ -21,6 +21,8 @@ import audiencesRouter from '@/routes/audiences';
 import campaignsRouter from '@/routes/campaigns';
 import { produccionService } from '@/services/produccionService';
 import backupsRouter from '@/routes/backups';
+import { mcpRouter, mcpAdminRouter } from '@/routes/mcp';
+import { ensureMcpTables } from '@/mcp/mcpStore';
 import { campaignWorker } from '@/services/campaignWorker';
 import cron from 'node-cron';
 import { createAutoBackup } from '@/services/backupService';
@@ -70,6 +72,7 @@ app.get('/my-ip', (req, res) => {
 });
 app.use('/waitlist', waitlistRouter);
 app.use('/payments', paymentsRouter);
+app.use('/admin/mcp', mcpAdminRouter);
 app.use('/admin', adminRouter);
 app.use('/products', productsRouter);
 app.use('/orders', ordersRouter);
@@ -82,6 +85,7 @@ app.use('/produccion', produccionRouter);
 app.use('/audiences', audiencesRouter);
 app.use('/campaigns', campaignsRouter);
 app.use('/backups', backupsRouter);
+app.use('/mcp', mcpRouter);
 
 // Global error handler
 app.use(errorHandler);
@@ -89,6 +93,7 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await connectDB({ sync: false });
+    await ensureMcpTables();
     campaignWorker.initCampaignWorker().catch((err) => logger.error('Error en initCampaignWorker:', err));
     app.listen(port, '0.0.0.0', () => {
       logger.info(`Servidor escuchando en el puerto ${port}`);
