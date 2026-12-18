@@ -99,19 +99,15 @@ export default function AdminDashboardPage() {
       />
 
       {/* 2. Top 4 KPI Cards */}
-      <DashboardKpis kpis={stats.kpis} loading={loading} />
+      <DashboardKpis kpis={stats.kpis} loading={loading} dailySeries={stats.dailySeries} />
 
-      {/* 3. Main Grid: 65% Live Orders (2 cols on lg) & 35% Compact Stock Monitor (1 col on lg) */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <LiveOrdersCard refreshTrigger={refreshTrigger} />
-        </div>
-        <div className="lg:col-span-1">
-          <StockMonitorCard refreshTrigger={refreshTrigger} />
-        </div>
-      </div>
+      {/* 3. Pedidos en vivo (tabla a todo el ancho) */}
+      <LiveOrdersCard refreshTrigger={refreshTrigger} />
 
-      {/* 4. Collapsible Map Dialog */}
+      {/* 4. Control de stock (productos en columnas con barra de disponible) */}
+      <StockMonitorCard refreshTrigger={refreshTrigger} />
+
+      {/* 5. Collapsible Map Dialog */}
       <GeoMapDrawer
         open={mapOpen}
         onOpenChange={setMapOpen}

@@ -90,33 +90,35 @@ export function DashboardHeader({
         <button
           type="button"
           onClick={onOpenMap}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-white/90 transition-colors hover:border-white/20 hover:bg-white/10"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#14120e] px-3 text-xs font-medium text-white/90 transition-colors hover:border-white/20 hover:bg-white/5"
         >
           <MapPin className="h-3.5 w-3.5 text-[#AA6F3B]" />
           Mapa de Envíos
         </button>
 
         {/* Sync Status & Refresh */}
-        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#14120e] px-2.5 py-1">
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-[#14120e] px-3">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
+            <span className="h-2 w-2 rounded-full bg-[#AA6F3B] motion-safe:animate-pulse" />
             En vivo
           </span>
           {lastUpdated && (
-            <span className="font-mono text-[10px] text-white/40">
+            <span className="font-mono text-[11px] text-white/45">
               {formatLastUpdated(lastUpdated)}
             </span>
           )}
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            title="Refrescar datos"
-            className="rounded p-1 text-white/50 transition-colors hover:text-white disabled:opacity-40"
-          >
-            <RotateCw className={`h-3 w-3 ${loading ? 'animate-spin text-[#AA6F3B]' : ''}`} />
-          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={loading}
+          title="Refrescar datos"
+          aria-label="Refrescar datos"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#14120e] text-white/55 transition-colors hover:border-white/20 hover:text-white disabled:opacity-40"
+        >
+          <RotateCw className={`h-4 w-4 ${loading ? 'animate-spin text-[#AA6F3B]' : ''}`} />
+        </button>
       </div>
     </div>
   );

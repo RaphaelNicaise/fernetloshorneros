@@ -25,10 +25,18 @@ export interface GeoDistributionItem {
   bottles: number;
 }
 
+export interface DailySeriesPoint {
+  day: string;
+  revenue: number;
+  paidOrders: number;
+  bottles: number;
+}
+
 export interface DashboardStatsResponse {
   scope: ScopeType;
   activeLote: ActiveLoteInfo | null;
   kpis: DashboardKpiData;
   alerts: DashboardAlerts;
   geoDistribution: GeoDistributionItem[];
+  dailySeries?: DailySeriesPoint[];
 }

@@ -99,11 +99,29 @@ export async function getDashboardStats(req: Request, res: Response) {
       WHERE status = 'agotado' OR stock <= 10
     `;
 
-    const [metricsResult, bottlesResult, geoResult, stockAlertsResult]: any = await Promise.all([
+    // 5. Serie diaria (últimos 14 días con ventas dentro del alcance) para las mini tendencias de los KPIs
+    const seriesWhere = whereClause ? `${whereClause} AND ` : 'WHERE ';
+    const dailySeriesQuery = `
+      SELECT
+        DATE(p.fecha) AS day,
+        COALESCE(SUM(p.total), 0) AS revenue,
+        COUNT(*) AS paidOrders,
+        COALESCE(SUM(items.qty), 0) AS bottles
+      FROM pedidos p
+      LEFT JOIN (
+        SELECT id_pedido, SUM(cantidad) AS qty FROM pedido_items GROUP BY id_pedido
+      ) items ON items.id_pedido = p.id
+      ${seriesWhere} p.status = 'paid' AND p.fecha >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
+      GROUP BY DATE(p.fecha)
+      ORDER BY day ASC
+    `;
+
+    const [metricsResult, bottlesResult, geoResult, stockAlertsResult, dailySeriesResult]: any = await Promise.all([
       sequelize.query(orderMetricsQuery, { replacements, type: QueryTypes.SELECT }),
       sequelize.query(bottlesQuery, { replacements, type: QueryTypes.SELECT }),
       sequelize.query(geoQuery, { replacements, type: QueryTypes.SELECT }),
       sequelize.query(stockAlertsQuery, { type: QueryTypes.SELECT }),
+      sequelize.query(dailySeriesQuery, { replacements, type: QueryTypes.SELECT }),
     ]);
 
     const metrics = metricsResult?.[0] || {};
@@ -133,6 +151,12 @@ export async function getDashboardStats(req: Request, res: Response) {
       geoDistribution: (geoResult || []).map((row: any) => ({
         provincia: row.provincia,
         count: Number(row.count || 0),
+        bottles: Number(row.bottles || 0),
+      })),
+      dailySeries: (dailySeriesResult || []).map((row: any) => ({
+        day: row.day instanceof Date ? row.day.toISOString().slice(0, 10) : String(row.day),
+        revenue: Number(row.revenue || 0),
+        paidOrders: Number(row.paidOrders || 0),
         bottles: Number(row.bottles || 0),
       })),
     };

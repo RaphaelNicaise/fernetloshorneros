@@ -2,125 +2,128 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { DashboardKpiData } from '../types';
-import { DollarSign, ShoppingBag, Wine, Truck, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { DailySeriesPoint, DashboardKpiData } from '../types';
 
 interface DashboardKpisProps {
   kpis: DashboardKpiData;
   loading: boolean;
+  dailySeries?: DailySeriesPoint[];
 }
 
-export function DashboardKpis({ kpis, loading }: DashboardKpisProps) {
-  const formatCurrency = (val: number) => {
-    return val.toLocaleString('es-AR', {
-      style: 'currency',
-      currency: 'ARS',
-      maximumFractionDigits: 0,
-    });
-  };
+const formatCurrency = (val: number) =>
+  val.toLocaleString('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    maximumFractionDigits: 0,
+  });
+
+const formatNumber = (val: number) => val.toLocaleString('es-AR');
+
+/** Mini línea de tendencia (sin ejes). Necesita al menos 2 puntos. */
+function Sparkline({ values, label }: { values: number[]; label: string }) {
+  if (values.length < 2) return null;
+  const width = 80;
+  const height = 24;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+  const step = width / (values.length - 1);
+  const points = values
+    .map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - ((v - min) / range) * (height - 4)).toFixed(1)}`)
+    .join(' ');
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {/* 1. Facturación */}
-      <div className="flex flex-col justify-between rounded-xl border border-white/8 bg-[#14120e] p-4 shadow-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wider text-white/50">
-            Facturación
-          </span>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
-            <DollarSign className="h-4 w-4" />
-          </div>
-        </div>
-        <div className="my-2">
-          <div className="font-mono text-2xl font-bold tracking-tight text-white">
-            {loading ? '...' : formatCurrency(kpis.revenue)}
-          </div>
-          <p className="text-[11px] text-white/40">
-            Ticket prom: {loading ? '...' : formatCurrency(kpis.avgTicket)}
-          </p>
-        </div>
-      </div>
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`Tendencia de ${label} en los últimos días`}
+      className="absolute right-5 top-5"
+    >
+      <polyline points={points} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={1.5} />
+    </svg>
+  );
+}
 
-      {/* 2. Pedidos Pagados */}
-      <div className="flex flex-col justify-between rounded-xl border border-white/8 bg-[#14120e] p-4 shadow-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wider text-white/50">
-            Pedidos Pagados
-          </span>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#AA6F3B]/15 text-[#AA6F3B]">
-            <ShoppingBag className="h-4 w-4" />
-          </div>
-        </div>
-        <div className="my-2">
-          <div className="font-mono text-2xl font-bold tracking-tight text-white">
-            {loading ? '...' : kpis.paidOrders}
-          </div>
-          <p className="text-[11px] text-yellow-500/70">
-            {kpis.pendingPaymentOrders} pendientes de pago
-          </p>
-        </div>
-      </div>
-
-      {/* 3. Botellas Vendidas */}
-      <div className="flex flex-col justify-between rounded-xl border border-white/8 bg-[#14120e] p-4 shadow-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wider text-white/50">
-            Botellas Vendidas
-          </span>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
-            <Wine className="h-4 w-4" />
-          </div>
-        </div>
-        <div className="my-2">
-          <div className="font-mono text-2xl font-bold tracking-tight text-white">
-            {loading ? '...' : kpis.totalBottlesSold}
-          </div>
-          <p className="text-[11px] text-white/40">Unidades colocadas</p>
-        </div>
-      </div>
-
-      {/* 4. Para Despachar */}
-      <div
-        className={`flex flex-col justify-between rounded-xl border p-4 shadow-lg transition-colors ${
-          kpis.pendingShipmentOrders > 0
-            ? 'border-blue-500/30 bg-blue-500/5'
-            : 'border-white/8 bg-[#14120e]'
+function KpiCard({
+  label,
+  value,
+  sub,
+  trend,
+  highlight = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub: React.ReactNode;
+  trend?: number[];
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`relative flex flex-col gap-1.5 rounded-xl border bg-[#14120e] px-5 py-[18px] ${
+        highlight ? 'border-[#AA6F3B]' : 'border-white/8'
+      }`}
+    >
+      {trend && <Sparkline values={trend} label={label} />}
+      <span className="text-xs font-medium text-white/50">{label}</span>
+      <span
+        className={`font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+          highlight ? 'text-[#C4874F]' : 'text-white'
         }`}
       >
-        <div className="flex items-center justify-between">
-          <span
-            className={`text-xs font-medium uppercase tracking-wider ${
-              kpis.pendingShipmentOrders > 0 ? 'text-blue-400' : 'text-white/50'
-            }`}
-          >
-            Para Despachar
-          </span>
-          <div
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-              kpis.pendingShipmentOrders > 0
-                ? 'bg-blue-500/20 text-blue-400'
-                : 'bg-white/5 text-white/40'
-            }`}
-          >
-            <Truck className="h-4 w-4" />
-          </div>
-        </div>
-        <div className="my-2">
-          <div
-            className={`font-mono text-2xl font-bold tracking-tight ${
-              kpis.pendingShipmentOrders > 0 ? 'text-blue-400' : 'text-white'
-            }`}
-          >
-            {loading ? '...' : kpis.pendingShipmentOrders}
-          </div>
+        {value}
+      </span>
+      <div className="text-xs text-white/50">{sub}</div>
+    </div>
+  );
+}
+
+export function DashboardKpis({ kpis, loading, dailySeries = [] }: DashboardKpisProps) {
+  const revenueTrend = dailySeries.map((d) => d.revenue);
+  const ordersTrend = dailySeries.map((d) => d.paidOrders);
+  const bottlesTrend = dailySeries.map((d) => d.bottles);
+  const dash = '...';
+
+  return (
+    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <KpiCard
+        label="Facturación"
+        value={loading ? dash : formatCurrency(kpis.revenue)}
+        sub={<>Ticket prom. {loading ? dash : formatCurrency(kpis.avgTicket)}</>}
+        trend={loading ? undefined : revenueTrend}
+      />
+      <KpiCard
+        label="Pedidos pagados"
+        value={loading ? dash : formatNumber(kpis.paidOrders)}
+        sub={
+          <>
+            {kpis.pendingPaymentOrders}{' '}
+            {kpis.pendingPaymentOrders === 1 ? 'pendiente' : 'pendientes'} de pago
+          </>
+        }
+        trend={loading ? undefined : ordersTrend}
+      />
+      <KpiCard
+        label="Botellas vendidas"
+        value={loading ? dash : formatNumber(kpis.totalBottlesSold)}
+        sub="Unidades colocadas"
+        trend={loading ? undefined : bottlesTrend}
+      />
+      <KpiCard
+        label="Para despachar"
+        value={loading ? dash : formatNumber(kpis.pendingShipmentOrders)}
+        highlight={kpis.pendingShipmentOrders > 0}
+        sub={
           <Link
             href="/admin/pedidos"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-400/90 hover:text-blue-300"
+            className="inline-flex items-center gap-1 font-medium text-[#C4874F] hover:text-[#d9a06a]"
           >
             Ir a pedidos <ArrowRight className="h-3 w-3" />
           </Link>
-        </div>
-      </div>
+        }
+      />
     </div>
   );
 }

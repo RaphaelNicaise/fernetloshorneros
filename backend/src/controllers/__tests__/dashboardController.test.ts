@@ -65,6 +65,10 @@ describe('dashboardController - getDashboardStats', () => {
         {
           criticalStockCount: 1,
         },
+      ])
+      .mockResolvedValueOnce([
+        { day: '2026-10-01', revenue: '90000', paidOrders: 6, bottles: '14' },
+        { day: new Date('2026-10-02T00:00:00Z'), revenue: 60000, paidOrders: 4, bottles: 10 },
       ]);
 
     await getDashboardStats(mockRequest as Request, mockResponse as Response);
@@ -93,6 +97,10 @@ describe('dashboardController - getDashboardStats', () => {
           count: 7,
           bottles: 18,
         },
+      ],
+      dailySeries: [
+        { day: '2026-10-01', revenue: 90000, paidOrders: 6, bottles: 14 },
+        { day: '2026-10-02', revenue: 60000, paidOrders: 4, bottles: 10 },
       ],
     });
   });
