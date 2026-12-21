@@ -289,6 +289,53 @@ describe('campañas de email', () => {
   });
 });
 
+describe('búsqueda de pedidos', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mocked(sequelize.query).mockImplementation(async (sql: string) =>
+      sql.includes('DISTINCT TRIM(provincia)') ? [{ provincia: 'Buenos Aires' }, { provincia: 'Córdoba' }] : []
+    );
+  });
+
+  async function llamar(name: string, args: object) {
+    const client = await conectar(tokenLectura);
+    const res: any = await client.callTool({ name, arguments: args as any });
+    return { isError: res.isError, texto: res.content[0].text as string };
+  }
+  const consultas = () => mocked(sequelize.query).mock.calls.filter(([sql]) => sql.includes('FROM pedidos p'));
+
+  it('acepta un valor o una lista en el mismo filtro y los combina', async () => {
+    await llamar('buscar_pedidos', { ciudad: ['Bahía Blanca', 'Córdoba'], provincia: 'cordoba', lote_id: 3 });
+    const [sql, { replacements }] = consultas()[0];
+    expect(sql).toContain('(e.ciudad LIKE :ciudad0 OR e.ciudad LIKE :ciudad1)');
+    expect(replacements).toMatchObject({ ciudad0: '%Bahía Blanca%', ciudad1: '%Córdoba%', provincias: ['cordoba'], lotes: [3] });
+  });
+
+  it('una provincia inexistente avisa cuáles hay en vez de devolver vacío', async () => {
+    const r = await llamar('buscar_pedidos', { provincia: 'Narnia' });
+    expect(r.isError).toBe(true);
+    expect(r.texto).toContain('Buenos Aires, Córdoba');
+  });
+
+  it('solo pide datos de contacto si se solicitan', async () => {
+    await llamar('buscar_pedidos', {});
+    expect(consultas().some(([sql]) => sql.includes('e.telefono_cliente'))).toBe(false);
+    await llamar('buscar_pedidos', { incluir_contacto: true });
+    expect(consultas().some(([sql]) => sql.includes('e.telefono_cliente'))).toBe(true);
+  });
+
+  it('interpreta las fechas en hora argentina y rechaza las inválidas', async () => {
+    await llamar('buscar_pedidos', { desde: '2026-09-15', hasta: '2026-09-15' });
+    expect(consultas()[0][1].replacements).toEqual({ desde: '2026-09-15 03:00:00', hasta: '2026-09-16 03:00:00' });
+    expect((await llamar('buscar_pedidos', { desde: '2026-02-31' })).isError).toBe(true);
+  });
+
+  it('el resumen cuenta solo pedidos pagados si no se elige estado', async () => {
+    const r = await llamar('resumen_pedidos', { agrupar_por: 'provincia', limite: 5 });
+    expect(JSON.parse(r.texto).estados_incluidos).toEqual(['para_despachar', 'enviado', 'venta_local']);
+  });
+});
+
 describe('endpoint HTTP /mcp', () => {
   const app = express();
   app.use(express.json());

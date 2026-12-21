@@ -614,7 +614,7 @@ export default function McpSection() {
           <div>
             <p className="mb-1 text-xs uppercase tracking-wider text-white/50">Lectura (todas las conexiones)</p>
             <p className="text-xs">
-              Resumen del negocio, productos y stock, búsqueda y detalle de pedidos, ventas por producto, cupones, lotes,
+              Resumen del negocio, productos y stock, búsqueda de pedidos con filtros combinables, detalle y totales agrupados, ventas por producto, cupones, lotes,
               producción, lista de espera, campañas de email (opciones, vista previa y estado), configuración e historial de acciones.
             </p>
             <p className="mb-1 mt-3 text-xs uppercase tracking-wider text-white/50">Escritura (solo tokens de escritura)</p>
