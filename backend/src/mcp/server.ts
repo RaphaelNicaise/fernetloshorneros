@@ -7,6 +7,7 @@ import { getAllProducts } from '@/services/productService';
 import { lotesService } from '@/services/lotesService';
 import { produccionService } from '@/services/produccionService';
 import { getSetting } from '@/services/settingsService';
+import { campaignService } from '@/services/campaignService';
 import { logger } from '@/utils/logger';
 import {
   ACCIONES_BLOQUEADAS,
@@ -19,7 +20,8 @@ import {
   solicitarAccion,
   WRITE_ACTIONS,
 } from './actions';
-import { expirePendingAcciones, getAccion, listAcciones, McpAccion, McpToken } from './mcpStore';
+import { opcionesCampania, opcionesCampaniaShape, previsualizarCampania } from './campaigns';
+import { expirePendingAcciones, getAccion, getMcpConfig, listAcciones, McpAccion, McpModoAprobacion, McpToken } from './mcpStore';
 
 /**
  * Servidor MCP de Fernet Los Horneros.
@@ -31,10 +33,17 @@ const INSTRUCCIONES = `Sos un asistente conectado al panel de administración de
 Reglas:
 - Usá las herramientas de lectura libremente para responder preguntas.
 - Antes de una acción de escritura, explicá qué vas a cambiar. Hacé un cambio por vez.
-- Las acciones SENSIBLES no se aplican al instante: quedan "pendientes" hasta que un administrador las apruebe en el panel (Configuración → MCP). Decíselo claramente al usuario; no digas que el cambio está hecho.
+- Según el modo configurado en el panel, las acciones SENSIBLES quedan "pendientes" hasta que un administrador las apruebe (Configuración → MCP) o se aplican al instante. Guiate por el "estado" que devuelve cada acción: si es "pendiente", decíselo claramente al usuario y no digas que el cambio está hecho. El modo actual está en que_puedo_hacer.
 - Toda acción ejecutada queda registrada y se puede deshacer con revertir_accion (si nadie cambió el dato después).
-- No se puede borrar nada, mandar emails masivos, tocar backups ni pagos desde acá: si te lo piden, indicá que se hace desde el panel.
+- Campañas de email masivo: 1) mostrá las opciones (opciones_campania) y dejá que el usuario elija plantilla, audiencia, lote, estados y provincias, sin asumirlas; 2) usá previsualizar_campania y mostrale asunto, contenido, audiencia y cantidad; 3) solo con su confirmación explícita usá crear_campania. Los emails enviados no se pueden deshacer.
+- No se puede borrar nada, tocar backups ni pagos desde acá: si te lo piden, indicá que se hace desde el panel.
 - Los datos de clientes (email, DNI, teléfono, dirección) son personales: mostralos solo cuando hagan falta para la tarea.`;
+
+const MODO_APROBACION_TEXTO: Record<McpModoAprobacion, string> = {
+  sensibles: 'Las acciones sensibles quedan pendientes de aprobación; el resto se aplica al instante.',
+  todas: 'Todas las acciones de escritura quedan pendientes de aprobación.',
+  ninguna: 'Todas las acciones se aplican al instante, también las sensibles. Solo crear_campania requiere aprobación.',
+};
 
 function texto(data: unknown): CallToolResult {
   return { content: [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data, null, 2) }] };
@@ -434,6 +443,56 @@ export function buildMcpServer(token: McpToken): McpServer {
   );
 
   server.registerTool(
+    'opciones_campania',
+    {
+      title: 'Opciones para una campaña de email',
+      description: 'Plantillas, audiencias, lotes, estados de pedido y provincias que se pueden elegir para un envío masivo.',
+      inputSchema: {},
+      annotations: leer,
+    },
+    seguro('opciones_campania', async () => texto(await opcionesCampania()))
+  );
+
+  server.registerTool(
+    'previsualizar_campania',
+    {
+      title: 'Vista previa de una campaña',
+      description:
+        'Muestra asunto, contenido, audiencia y cantidad exacta de destinatarios SIN enviar nada. ' +
+        'Devuelve el codigo_confirmacion que necesita crear_campania.',
+      inputSchema: opcionesCampaniaShape,
+      annotations: leer,
+    },
+    seguro('previsualizar_campania', async (args) => texto(await previsualizarCampania(args)))
+  );
+
+  server.registerTool(
+    'ver_campanias',
+    {
+      title: 'Ver campañas de email',
+      description: 'Últimas campañas con su estado y cuántos emails se enviaron o fallaron.',
+      inputSchema: { limite: z.number().int().min(1).max(50).optional() },
+      annotations: leer,
+    },
+    seguro('ver_campanias', async ({ limite }) => {
+      const { campaigns } = await campaignService.getCampaigns({ limit: limite ?? 10 });
+      return texto(
+        campaigns.map((c) => ({
+          id: c.id,
+          nombre: c.nombre,
+          asunto: c.asunto,
+          estado: c.estado,
+          destinatarios: c.total_destinatarios,
+          enviados: c.enviados_count,
+          fallidos: c.fallidos_count,
+          creada: c.created_at,
+          finalizada: c.fecha_fin,
+        }))
+      );
+    })
+  );
+
+  server.registerTool(
     'ver_configuracion',
     {
       title: 'Ver configuración de la tienda',
@@ -492,6 +551,7 @@ export function buildMcpServer(token: McpToken): McpServer {
     seguro('que_puedo_hacer', async () =>
       texto({
         permisos_de_esta_conexion: token.permisos,
+        modo_aprobacion: MODO_APROBACION_TEXTO[(await getMcpConfig()).modoAprobacion],
         escritura: token.permisos === 'escritura' ? WRITE_ACTIONS.map((w) => ({ herramienta: w.name, que_hace: w.description })) : [],
         bloqueado_siempre: ACCIONES_BLOQUEADAS,
       })

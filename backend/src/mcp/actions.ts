@@ -6,6 +6,10 @@ import { getSetting, updateSetting } from '@/services/settingsService';
 import { lotesService } from '@/services/lotesService';
 import { manualUpdateOrderStatus, getEnvioByOrderId } from '@/services/ordersService';
 import { enviarMailComprador } from '@/services/mailService';
+import { campaignService } from '@/services/campaignService';
+import { campaignWorker } from '@/services/campaignWorker';
+import { opcionesCampaniaShape, prepararCampania, validarOpciones } from './campaigns';
+import { McpConflictError, McpUserError } from './errors';
 import {
   claimAccion,
   expirePendingAcciones,
@@ -27,11 +31,10 @@ import {
  *  - sabe revertirse, detectando si alguien cambió el dato después (conflicto).
  *
  * Lo que NO está acá no se puede hacer desde MCP (borrar productos/pedidos/lotes,
- * emails masivos, backups, credenciales, reembolsos, etc.).
+ * backups, credenciales, reembolsos, etc.).
  */
 
-export class McpUserError extends Error {}
-export class McpConflictError extends Error {}
+export { McpConflictError, McpUserError };
 
 type Snapshot = Record<string, any> | null;
 
@@ -49,6 +52,8 @@ export interface WriteActionDef {
   /** Validaciones extra que zod no cubre fácil (ej: "al menos un campo"). */
   refine?: (args: any) => string | null;
   sensible: (args: any) => boolean;
+  /** Pide aprobación en cualquier modo, incluso en "ninguna" (para lo que no tiene vuelta atrás a gran escala). */
+  siempreAprobacion?: boolean;
   describir: (args: any) => Promise<string>;
   ejecutar: (args: any) => Promise<EjecucionResultado>;
   revertir: (antes: any, despues: any, opts: { force: boolean }) => Promise<string>;
@@ -721,6 +726,67 @@ const fijarLoteActual: WriteActionDef = {
   },
 };
 
+const crearCampania: WriteActionDef = {
+  name: 'crear_campania',
+  title: 'Crear campaña de email masivo',
+  description:
+    'Pide el envío de una campaña de email. Antes: elegí las opciones con el usuario (opciones_campania), mostrale la vista previa ' +
+    '(previsualizar_campania) y esperá su confirmación explícita. SIEMPRE requiere aprobación, en cualquier modo: no sale ningún email hasta que un ' +
+    'administrador la apruebe en el panel. Revertir frena los envíos que falten; los emails ya enviados no se pueden deshacer.',
+  shape: {
+    nombre: z.string().trim().min(3).max(100).describe('Nombre interno de la campaña'),
+    ...opcionesCampaniaShape,
+    destinatarios: z.number().int().positive().describe('Cantidad que mostró previsualizar_campania'),
+    codigo_confirmacion: z.string().describe('Código que devolvió previsualizar_campania para estas mismas opciones'),
+  },
+  refine: validarOpciones,
+  sensible: () => true,
+  siempreAprobacion: true,
+  async describir(a) {
+    const p = await prepararCampania(a);
+    if (p.codigo !== a.codigo_confirmacion || p.recipients.length !== a.destinatarios) {
+      throw new McpUserError(
+        'Las opciones, la plantilla o la cantidad no coinciden con la vista previa. Volvé a usar previsualizar_campania y confirmá con el usuario.'
+      );
+    }
+    return `Enviar campaña "${a.nombre}" a ${a.destinatarios} destinatario(s). Asunto: "${p.asunto}". Plantilla: ${a.plantilla}. Audiencia: ${p.audiencia}`;
+  },
+  async ejecutar(a) {
+    const p = await prepararCampania(a);
+    if (p.codigo !== a.codigo_confirmacion) {
+      throw new McpUserError('La plantilla cambió después de la vista previa. No se envió nada: hay que previsualizar y pedir la campaña de nuevo.');
+    }
+    // Puede sumarse algún contacto entre el pedido y la aprobación, pero no un salto grande.
+    if (p.recipients.length > Math.ceil(a.destinatarios * 1.1)) {
+      throw new McpUserError(
+        `La audiencia pasó de ${a.destinatarios} a ${p.recipients.length} destinatarios. No se envió nada: hay que previsualizar y pedir la campaña de nuevo.`
+      );
+    }
+    const campania = await campaignService.createCampaignWithRecipients({
+      nombre: a.nombre,
+      template_key: a.plantilla,
+      asunto: p.asunto,
+      recipients: p.recipients,
+      creado_por: 'mcp',
+    });
+    campaignWorker.startCampaignWorker(campania.id);
+    return {
+      antes: null,
+      despues: { campania_id: campania.id },
+      resultado: `Campaña #${campania.id} en marcha para ${p.recipients.length} destinatario(s). Se sigue con ver_campanias o en el panel (Emails).`,
+    };
+  },
+  async revertir(_antes, despues) {
+    const c = await campaignService.getCampaignById(despues.campania_id);
+    if (!c) throw new McpUserError('La campaña ya no existe.');
+    if (c.estado === 'completada') {
+      throw new McpUserError(`La campaña #${c.id} ya terminó (${c.enviados_count} enviados): los emails no se pueden deshacer.`);
+    }
+    if (c.estado !== 'cancelada') await campaignWorker.cancelCampaign(c.id);
+    return `Campaña #${c.id} frenada. Ya habían salido unos ${c.enviados_count} de ${c.total_destinatarios} emails, que no se pueden deshacer.`;
+  },
+};
+
 export const WRITE_ACTIONS: WriteActionDef[] = [
   actualizarStock,
   actualizarProducto,
@@ -730,6 +796,7 @@ export const WRITE_ACTIONS: WriteActionDef[] = [
   actualizarDatosEnvio,
   actualizarConfiguracion,
   fijarLoteActual,
+  crearCampania,
 ];
 
 const ACTIONS_BY_NAME = new Map(WRITE_ACTIONS.map((a) => [a.name, a]));
@@ -737,7 +804,6 @@ const ACTIONS_BY_NAME = new Map(WRITE_ACTIONS.map((a) => [a.name, a]));
 /** Acciones que nunca se exponen por MCP (se muestran en el panel como referencia). */
 export const ACCIONES_BLOQUEADAS = [
   'Eliminar productos, pedidos, lotes, cupones o barriles',
-  'Enviar campañas o emails masivos',
   'Generar, descargar o restaurar backups de la base de datos',
   'Reembolsos o cualquier operación con MercadoPago',
   'Ver o cambiar credenciales, tokens o usuarios del panel',
@@ -795,7 +861,8 @@ export async function solicitarAccion(
   }
 
   const { modoAprobacion } = await getMcpConfig();
-  const requiereAprobacion = modoAprobacion === 'todas' || def.sensible(args);
+  const requiereAprobacion =
+    def.siempreAprobacion || modoAprobacion === 'todas' || (modoAprobacion === 'sensibles' && def.sensible(args));
 
   const accionId = await insertAccion({
     tokenId: ctx.tokenId,
