@@ -144,7 +144,7 @@ mcpAdminRouter.put('/config', async (req, res) => {
   try {
     const { enabled, modoAprobacion } = req.body ?? {};
     if (enabled !== undefined && typeof enabled !== 'boolean') return res.status(400).json({ message: 'enabled inválido' });
-    if (modoAprobacion !== undefined && !['sensibles', 'todas'].includes(modoAprobacion)) {
+    if (modoAprobacion !== undefined && !['sensibles', 'todas', 'ninguna'].includes(modoAprobacion)) {
       return res.status(400).json({ message: 'modoAprobacion inválido' });
     }
     await setMcpConfig({ enabled, modoAprobacion });

@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { Bot, Check, Copy, KeyRound, Loader2, RefreshCw, ShieldAlert, Undo2, X } from 'lucide-react';
 
 type Permisos = 'lectura' | 'escritura';
-type ModoAprobacion = 'sensibles' | 'todas';
+type ModoAprobacion = 'sensibles' | 'todas' | 'ninguna';
 type EstadoAccion = 'pendiente' | 'ejecutada' | 'rechazada' | 'revertida' | 'fallida' | 'expirada';
 
 interface McpToken {
@@ -210,8 +210,11 @@ export default function McpSection() {
   const aprobar = (a: McpAccion) =>
     setConfirmacion({
       title: `Aprobar acción #${a.id}`,
-      description: `Se va a aplicar: ${a.descripcion}`,
-      confirmLabel: 'Aprobar y ejecutar',
+      description:
+        a.herramienta === 'crear_campania'
+          ? `${a.descripcion}. El envío empieza al aprobar y los emails que salgan no se pueden deshacer.`
+          : `Se va a aplicar: ${a.descripcion}`,
+      confirmLabel: a.herramienta === 'crear_campania' ? 'Aprobar y enviar emails' : 'Aprobar y ejecutar',
       onConfirm: async () => {
         const res = await api.post(`/admin/mcp/acciones/${a.id}/aprobar`, {});
         const ok = res.data.estado === 'ejecutada';
@@ -240,7 +243,9 @@ export default function McpSection() {
       title: force ? `Forzar reversión #${a.id}` : `Revertir acción #${a.id}`,
       description: force
         ? `El dato cambió después de esta acción. Forzar restaura el valor anterior y PISA esos cambios posteriores. Acción: ${a.descripcion}`
-        : `Se restaura el estado anterior a: ${a.descripcion}`,
+        : a.herramienta === 'crear_campania'
+          ? `Se frenan los envíos que falten; los emails que ya salieron no se pueden deshacer. ${a.descripcion}`
+          : `Se restaura el estado anterior a: ${a.descripcion}`,
       confirmLabel: force ? 'Forzar reversión' : 'Revertir',
       destructive: force,
       onConfirm: async () => {
@@ -386,21 +391,36 @@ export default function McpSection() {
       <div className="rounded-lg border border-white/5 bg-black/20 p-4">
         <h3 className="mb-1 text-sm font-semibold text-white">Confirmación de acciones</h3>
         <p className="mb-3 text-xs text-white/60">
-          Las acciones sensibles (precios, cupones, cancelar pedidos, emails a clientes, configuración, lote actual) nunca se
-          aplican solas: quedan pendientes hasta que las apruebes acá.
+          Las acciones sensibles (precios, cupones, cancelar pedidos, emails a clientes, campañas, configuración, lote actual) quedan
+          pendientes hasta que las apruebes acá, salvo que elijas no pedir aprobación.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           {(
             [
               ['sensibles', 'Pedir aprobación solo para acciones sensibles', 'Stock, datos de envío o estados simples se aplican directo (y se pueden revertir).'],
               ['todas', 'Pedir aprobación para todas las escrituras', 'Nada se modifica sin que lo apruebes.'],
+              ['ninguna', 'No pedir aprobación', 'Todo se aplica al instante, también precios, cupones y emails de seguimiento. Solo las campañas masivas esperan tu aprobación.'],
             ] as const
           ).map(([value, label, help]) => (
             <button
               key={value}
               type="button"
               disabled={busy === 'config'}
-              onClick={() => status.modoAprobacion !== value && guardarConfig({ modoAprobacion: value })}
+              onClick={() => {
+                if (status.modoAprobacion === value) return;
+                if (value !== 'ninguna') {
+                  guardarConfig({ modoAprobacion: value });
+                  return;
+                }
+                setConfirmacion({
+                  title: 'Dejar de pedir aprobación',
+                  description:
+                    'Cualquier conexión con permiso de escritura va a poder cambiar precios, cupones, pedidos y configuración al instante. Queda en el historial y se puede revertir, salvo los emails de seguimiento enviados. Las campañas masivas siguen pidiendo aprobación.',
+                  confirmLabel: 'No pedir aprobación',
+                  destructive: true,
+                  onConfirm: () => guardarConfig({ modoAprobacion: 'ninguna' }),
+                });
+              }}
               className={cn(
                 'flex-1 rounded-lg border p-3 text-left transition-colors',
                 status.modoAprobacion === value
@@ -595,7 +615,7 @@ export default function McpSection() {
             <p className="mb-1 text-xs uppercase tracking-wider text-white/50">Lectura (todas las conexiones)</p>
             <p className="text-xs">
               Resumen del negocio, productos y stock, búsqueda y detalle de pedidos, ventas por producto, cupones, lotes,
-              producción, lista de espera, configuración e historial de acciones.
+              producción, lista de espera, campañas de email (opciones, vista previa y estado), configuración e historial de acciones.
             </p>
             <p className="mb-1 mt-3 text-xs uppercase tracking-wider text-white/50">Escritura (solo tokens de escritura)</p>
             <ul className="space-y-1 text-xs">

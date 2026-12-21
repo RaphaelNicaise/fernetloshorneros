@@ -30,11 +30,28 @@ jest.mock('@/services/productService', () => ({
   getProductById: jest.fn(),
 }));
 
+jest.mock('@/services/audiencesService', () => ({
+  audiencesService: { getRecipients: jest.fn(), getProvinces: jest.fn() },
+}));
+jest.mock('@/services/emailTemplateService', () => ({
+  emailTemplateService: { getTemplate: jest.fn(), getAllTemplates: jest.fn() },
+}));
+jest.mock('@/services/campaignService', () => ({
+  campaignService: { createCampaignWithRecipients: jest.fn(), getCampaignById: jest.fn(), getCampaigns: jest.fn() },
+}));
+jest.mock('@/services/campaignWorker', () => ({
+  campaignWorker: { startCampaignWorker: jest.fn(), cancelCampaign: jest.fn() },
+}));
+
 import sequelize from '@/config/database';
+import { audiencesService } from '@/services/audiencesService';
+import { emailTemplateService } from '@/services/emailTemplateService';
+import { campaignService } from '@/services/campaignService';
+import { campaignWorker } from '@/services/campaignWorker';
 import * as store from '@/mcp/mcpStore';
 import { getProductById } from '@/services/productService';
 import { buildMcpServer } from '@/mcp/server';
-import { revertirAccion, solicitarAccion, McpConflictError } from '@/mcp/actions';
+import { aprobarAccion, revertirAccion, solicitarAccion, McpConflictError } from '@/mcp/actions';
 import { mcpRouter } from '@/routes/mcp';
 
 const mocked = <T>(fn: T) => fn as unknown as jest.Mock;
@@ -93,7 +110,7 @@ describe('servidor MCP: herramientas expuestas', () => {
     const { tools } = await client.listTools();
     const nombres = tools.map((t) => t.name);
     expect(nombres).toEqual(expect.arrayContaining(['actualizar_stock', 'cambiar_estado_pedido', 'revertir_accion']));
-    expect(nombres.some((n) => /eliminar|borrar|delete|backup|campania|campaña/i.test(n))).toBe(false);
+    expect(nombres.some((n) => /eliminar|borrar|delete|backup/i.test(n))).toBe(false);
   });
 
   it('una acción sensible queda pendiente y no toca la base', async () => {
@@ -121,6 +138,14 @@ describe('flujo de acciones', () => {
     mocked(store.getMcpConfig).mockResolvedValue({ enabled: true, modoAprobacion: 'todas' });
     const r = await solicitarAccion({ tokenId: 2 }, 'actualizar_stock', { producto_id: 'fernet-750', stock: 5 });
     expect(r.estado).toBe('pendiente');
+  });
+
+  it('modo "ninguna" aplica al instante una acción sensible', async () => {
+    mocked(store.getMcpConfig).mockResolvedValue({ enabled: true, modoAprobacion: 'ninguna' });
+    mocked(sequelize.query).mockResolvedValue([[], 1]);
+    const r = await solicitarAccion({ tokenId: 2 }, 'actualizar_producto', { producto_id: 'fernet-750', precio: 18000 });
+    expect(r.estado).toBe('ejecutada');
+    expect(store.insertAccion).toHaveBeenLastCalledWith(expect.objectContaining({ requiereAprobacion: false }));
   });
 
   it('una acción no sensible se ejecuta y guarda snapshots', async () => {
@@ -173,6 +198,94 @@ describe('flujo de acciones', () => {
   it('desde el chat no se pueden revertir acciones de otra conexión', async () => {
     mocked(store.getAccion).mockResolvedValue({ ...accionStock, token_id: 99 });
     await expect(revertirAccion(7, { force: false, soloTokenId: 2 })).rejects.toThrow(/misma conexión/);
+  });
+});
+
+describe('campañas de email', () => {
+  const opciones = { plantilla: 'promo', audiencias: ['compradores'], lote: 'todos', estados_pedido: ['enviado'] };
+  const gente = (n: number) => Array.from({ length: n }, (_, i) => ({ email: `c${i}@test.com`, nombre: 'Cliente' }));
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mocked(emailTemplateService.getTemplate).mockResolvedValue({ subject: 'Hola {{nombre}}', html_content: '<p>Nuevo lote</p>' });
+    mocked(audiencesService.getRecipients).mockResolvedValue(gente(20));
+    mocked(store.claimAccion).mockResolvedValue(true);
+    mocked(campaignService.createCampaignWithRecipients).mockResolvedValue({ id: 9 });
+  });
+
+  async function previsualizar(args: object = opciones) {
+    const client = await conectar(tokenEscritura);
+    const res: any = await client.callTool({ name: 'previsualizar_campania', arguments: args as any });
+    return { isError: res.isError, texto: res.content[0].text as string };
+  }
+
+  async function pedido() {
+    const p = JSON.parse((await previsualizar()).texto);
+    return { nombre: 'Promo', ...opciones, destinatarios: p.destinatarios, codigo_confirmacion: p.codigo_confirmacion };
+  }
+
+  const aprobar = async (parametros: object) => {
+    mocked(store.getAccion).mockResolvedValue({ id: 42, estado: 'pendiente', herramienta: 'crear_campania', parametros });
+    await aprobarAccion(42);
+  };
+
+  it('la vista previa muestra contenido y cantidad, sin emails de clientes ni envíos', async () => {
+    const { texto } = await previsualizar();
+    expect(JSON.parse(texto)).toMatchObject({ asunto: 'Hola {{nombre}}', contenido: 'Nuevo lote', destinatarios: 20 });
+    expect(texto).not.toContain('@test.com');
+    expect(campaignService.createCampaignWithRecipients).not.toHaveBeenCalled();
+  });
+
+  it('exige elegir lote y estados para compradores', async () => {
+    const r = await previsualizar({ plantilla: 'promo', audiencias: ['compradores'] });
+    expect(r.isError).toBe(true);
+    expect(r.texto).toMatch(/lote/);
+  });
+
+  it('rechaza plantillas con variables que quedarían sin completar', async () => {
+    mocked(emailTemplateService.getTemplate).mockResolvedValue({ subject: 'Pedido {{pedidoId}}', html_content: '<p>x</p>' });
+    expect((await previsualizar()).texto).toContain('{{pedidoId}}');
+  });
+
+  it('no registra la campaña sin un código de vista previa válido', async () => {
+    const r = await solicitarAccion({ tokenId: 2 }, 'crear_campania', { ...(await pedido()), codigo_confirmacion: 'inventado' });
+    expect(r.estado).toBe('rechazada');
+    expect(store.insertAccion).not.toHaveBeenCalled();
+  });
+
+  it.each(['sensibles', 'ninguna'])('modo "%s": queda pendiente y solo envía al aprobarse', async (modoAprobacion) => {
+    mocked(store.getMcpConfig).mockResolvedValue({ enabled: true, modoAprobacion });
+    const args = await pedido();
+    expect((await solicitarAccion({ tokenId: 2 }, 'crear_campania', args)).estado).toBe('pendiente');
+    expect(campaignWorker.startCampaignWorker).not.toHaveBeenCalled();
+    await aprobar(args);
+    expect(campaignService.createCampaignWithRecipients).toHaveBeenCalledWith(
+      expect.objectContaining({ template_key: 'promo', recipients: gente(20) })
+    );
+    expect(campaignWorker.startCampaignWorker).toHaveBeenCalledWith(9);
+  });
+
+  it.each([
+    ['cambió la plantilla', () => mocked(emailTemplateService.getTemplate).mockResolvedValue({ subject: 'Otro', html_content: '<p>x</p>' })],
+    ['creció mucho la audiencia', () => mocked(audiencesService.getRecipients).mockResolvedValue(gente(30))],
+  ])('al aprobar no envía si %s', async (_caso, cambiar) => {
+    const args = await pedido();
+    cambiar();
+    await aprobar(args);
+    expect(store.markAccionEstado).toHaveBeenCalledWith(42, 'fallida', expect.anything());
+    expect(campaignService.createCampaignWithRecipients).not.toHaveBeenCalled();
+  });
+
+  it('revertir frena una campaña en curso, pero no una terminada', async () => {
+    mocked(store.getAccion).mockResolvedValue({
+      id: 42, token_id: 2, estado: 'ejecutada', herramienta: 'crear_campania', snapshot_despues: { campania_id: 9 },
+    });
+    mocked(campaignService.getCampaignById).mockResolvedValue({ id: 9, estado: 'procesando', enviados_count: 3, total_destinatarios: 20 });
+    await revertirAccion(42, { force: false });
+    expect(campaignWorker.cancelCampaign).toHaveBeenCalledWith(9);
+
+    mocked(campaignService.getCampaignById).mockResolvedValue({ id: 9, estado: 'completada', enviados_count: 20 });
+    await expect(revertirAccion(42, { force: false })).rejects.toThrow(/no se pueden deshacer/);
   });
 });
 

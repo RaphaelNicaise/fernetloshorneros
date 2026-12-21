@@ -10,7 +10,7 @@ import { logger } from '@/utils/logger';
  */
 
 export type McpPermisos = 'lectura' | 'escritura';
-export type McpModoAprobacion = 'sensibles' | 'todas';
+export type McpModoAprobacion = 'sensibles' | 'todas' | 'ninguna';
 export type McpAccionEstado =
   | 'pendiente'
   | 'ejecutada'
@@ -106,7 +106,7 @@ export async function getMcpConfig(): Promise<{ enabled: boolean; modoAprobacion
   const [enabled, modo] = await Promise.all([getSetting(SETTING_ENABLED), getSetting(SETTING_MODO)]);
   return {
     enabled: enabled?.value === 'true',
-    modoAprobacion: modo?.value === 'todas' ? 'todas' : 'sensibles',
+    modoAprobacion: modo?.value === 'todas' || modo?.value === 'ninguna' ? modo.value : 'sensibles',
   };
 }
 
