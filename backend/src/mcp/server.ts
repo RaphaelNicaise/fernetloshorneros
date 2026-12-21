@@ -21,6 +21,14 @@ import {
   WRITE_ACTIONS,
 } from './actions';
 import { opcionesCampania, opcionesCampaniaShape, previsualizarCampania } from './campaigns';
+import {
+  buscarPedidos,
+  buscarPedidosShape,
+  ENVIO_JOIN,
+  fechaArgentinaAUtc,
+  resumenPedidos,
+  resumenPedidosShape,
+} from './pedidos';
 import { expirePendingAcciones, getAccion, getMcpConfig, listAcciones, McpAccion, McpModoAprobacion, McpToken } from './mcpStore';
 
 /**
@@ -86,17 +94,6 @@ function accionPublica(a: McpAccion) {
 // Consultas de lectura
 // ---------------------------------------------------------------------------
 
-const ESTADO_SQL = `CASE
-  WHEN e.status = 'cancelled' OR p.status IN ('cancelled','failed') THEN 'cancelado'
-  WHEN p.status = 'paid' AND e.status = 'local' THEN 'venta_local'
-  WHEN p.status = 'paid' AND e.status = 'shipped' THEN 'enviado'
-  WHEN p.status = 'paid' THEN 'para_despachar'
-  ELSE 'pendiente' END`;
-
-const ENVIO_JOIN = `LEFT JOIN envios e ON e.id = (
-  SELECT e2.id FROM envios e2 WHERE e2.id_pedido = p.id ORDER BY e2.fecha DESC LIMIT 1
-)`;
-
 async function resumenNegocio() {
   const [ventas] = await sequelize.query<any>(
     `SELECT
@@ -133,64 +130,6 @@ async function resumenNegocio() {
     modo_mantenimiento: mantenimiento?.value === 'true',
     stock: productos.map((p) => ({ id: p.id, nombre: p.name, stock: p.stock, estado: p.status })),
   };
-}
-
-const buscarPedidosShape = {
-  estado: z.enum(['pendiente', 'para_despachar', 'enviado', 'cancelado', 'venta_local']).optional(),
-  texto: z.string().min(2).max(100).optional().describe('Busca en nombre, email, DNI, teléfono o tracking'),
-  lote_id: z.number().int().positive().optional(),
-  desde: z.string().optional().describe('Fecha inicial YYYY-MM-DD'),
-  hasta: z.string().optional().describe('Fecha final YYYY-MM-DD (inclusive)'),
-  limite: z.number().int().min(1).max(50).optional().describe('Máximo de resultados (default 20)'),
-};
-
-async function buscarPedidos(a: {
-  estado?: string;
-  texto?: string;
-  lote_id?: number;
-  desde?: string;
-  hasta?: string;
-  limite?: number;
-}) {
-  const where: string[] = [];
-  const r: Record<string, unknown> = {};
-  if (a.estado) {
-    where.push(`${ESTADO_SQL} = :estado`);
-    r.estado = a.estado;
-  }
-  if (a.texto) {
-    where.push(
-      `(e.nombre_cliente LIKE :q OR e.email_cliente LIKE :q OR e.dni_cliente LIKE :q OR e.telefono_cliente LIKE :q OR e.tracking_code LIKE :q)`
-    );
-    r.q = `%${a.texto}%`;
-  }
-  if (a.lote_id) {
-    where.push('p.lote_id = :lote');
-    r.lote = a.lote_id;
-  }
-  const fecha = /^\d{4}-\d{2}-\d{2}$/;
-  if (a.desde) {
-    if (!fecha.test(a.desde)) throw new McpUserError('"desde" debe ser YYYY-MM-DD');
-    where.push('p.fecha >= :desde');
-    r.desde = a.desde;
-  }
-  if (a.hasta) {
-    if (!fecha.test(a.hasta)) throw new McpUserError('"hasta" debe ser YYYY-MM-DD');
-    where.push('p.fecha < DATE_ADD(:hasta, INTERVAL 1 DAY)');
-    r.hasta = a.hasta;
-  }
-  const limite = a.limite ?? 20;
-  const rows = await sequelize.query<any>(
-    `SELECT p.id, p.fecha, p.total, p.cupon_codigo, p.lote_id, ${ESTADO_SQL} AS estado,
-       e.nombre_cliente, e.email_cliente, e.provincia, e.ciudad, e.tracking_code,
-       (SELECT GROUP_CONCAT(CONCAT(pi.cantidad, 'x ', pi.title) SEPARATOR ', ') FROM pedido_items pi WHERE pi.id_pedido = p.id) AS items
-     FROM pedidos p ${ENVIO_JOIN}
-     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-     ORDER BY p.fecha DESC
-     LIMIT ${limite}`,
-    { replacements: r, type: QueryTypes.SELECT }
-  );
-  return { cantidad: rows.length, pedidos: rows.map((p) => ({ ...p, total: Number(p.total) })) };
 }
 
 async function verPedido(id: number) {
@@ -247,16 +186,13 @@ async function verPedido(id: number) {
 async function ventasPorProducto(a: { desde?: string; hasta?: string; lote_id?: number }) {
   const where = [`p.status = 'paid'`];
   const r: Record<string, unknown> = {};
-  const fecha = /^\d{4}-\d{2}-\d{2}$/;
   if (a.desde) {
-    if (!fecha.test(a.desde)) throw new McpUserError('"desde" debe ser YYYY-MM-DD');
     where.push('p.fecha >= :desde');
-    r.desde = a.desde;
+    r.desde = fechaArgentinaAUtc(a.desde, 'desde');
   }
   if (a.hasta) {
-    if (!fecha.test(a.hasta)) throw new McpUserError('"hasta" debe ser YYYY-MM-DD');
-    where.push('p.fecha < DATE_ADD(:hasta, INTERVAL 1 DAY)');
-    r.hasta = a.hasta;
+    where.push('p.fecha < :hasta');
+    r.hasta = fechaArgentinaAUtc(a.hasta, 'hasta');
   }
   if (a.lote_id) {
     where.push('p.lote_id = :lote');
@@ -341,11 +277,28 @@ export function buildMcpServer(token: McpToken): McpServer {
     'buscar_pedidos',
     {
       title: 'Buscar pedidos',
-      description: 'Busca pedidos por estado, texto (cliente/email/DNI/tracking), lote o rango de fechas. Devuelve los más recientes primero.',
+      description:
+        'Busca pedidos combinando filtros: estado, provincia, ciudad, código postal, lote, producto, cupón, montos, unidades, ' +
+        'medio de pago, tracking, fechas y texto (cliente/email/DNI/teléfono/dirección). Casi todos aceptan un valor o una lista. ' +
+        'Devuelve el total de coincidencias y los pedidos por página: si hay más páginas, recorrelas antes de dar una lista por completa.',
       inputSchema: buscarPedidosShape,
       annotations: leer,
     },
     seguro('buscar_pedidos', async (a) => texto(await buscarPedidos(a)))
+  );
+
+  server.registerTool(
+    'resumen_pedidos',
+    {
+      title: 'Totales de pedidos agrupados',
+      description:
+        'Pedidos, unidades y monto agrupados por provincia, ciudad, estado, lote, producto, cupón, día o mes, con los mismos filtros ' +
+        'que buscar_pedidos. Sirve para rankings (ej: top 5 provincias de un lote). Sin "estado" cuenta solo pedidos pagados. ' +
+        'Para contar botellas y no vasos, filtrá por producto. No devuelve datos de clientes.',
+      inputSchema: resumenPedidosShape,
+      annotations: leer,
+    },
+    seguro('resumen_pedidos', async (a) => texto(await resumenPedidos(a)))
   );
 
   server.registerTool(
