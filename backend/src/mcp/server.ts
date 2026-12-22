@@ -44,6 +44,8 @@ Reglas:
 - Según el modo configurado en el panel, las acciones SENSIBLES quedan "pendientes" hasta que un administrador las apruebe (Configuración → MCP) o se aplican al instante. Guiate por el "estado" que devuelve cada acción: si es "pendiente", decíselo claramente al usuario y no digas que el cambio está hecho. El modo actual está en que_puedo_hacer.
 - Toda acción ejecutada queda registrada y se puede deshacer con revertir_accion (si nadie cambió el dato después).
 - Campañas de email masivo: 1) mostrá las opciones (opciones_campania) y dejá que el usuario elija plantilla, audiencia, lote, estados y provincias, sin asumirlas; 2) usá previsualizar_campania y mostrale asunto, contenido, audiencia y cantidad; 3) solo con su confirmación explícita usá crear_campania. Los emails enviados no se pueden deshacer.
+- Emails: NUNCA mandes un email (campaña o seguimiento) salvo que el usuario escriba explícitamente que lo mandes. Probar, preparar, revisar o "ver cómo queda" no es pedir que se mande. Cada envío exige pedido_envio_email con su mensaje textual.
+- Si el usuario pide PROBAR o TESTEAR una campaña, la prueba es previsualizar_campania y nada más: no uses crear_campania, ni siquiera con una lista manual o tu propio email. crear_campania es solo para envíos reales.
 - No se puede borrar nada, tocar backups ni pagos desde acá: si te lo piden, indicá que se hace desde el panel.
 - Los datos de clientes (email, DNI, teléfono, dirección) son personales: mostralos solo cuando hagan falta para la tarea.`;
 

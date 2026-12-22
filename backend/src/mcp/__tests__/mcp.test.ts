@@ -221,7 +221,13 @@ describe('campañas de email', () => {
 
   async function pedido() {
     const p = JSON.parse((await previsualizar()).texto);
-    return { nombre: 'Promo', ...opciones, destinatarios: p.destinatarios, codigo_confirmacion: p.codigo_confirmacion };
+    return {
+      nombre: 'Promo',
+      ...opciones,
+      destinatarios: p.destinatarios,
+      codigo_confirmacion: p.codigo_confirmacion,
+      pedido_envio_email: 'dale, mandá la campaña a los compradores',
+    };
   }
 
   const aprobar = async (parametros: object) => {
@@ -245,6 +251,39 @@ describe('campañas de email', () => {
   it('rechaza plantillas con variables que quedarían sin completar', async () => {
     mocked(emailTemplateService.getTemplate).mockResolvedValue({ subject: 'Pedido {{pedidoId}}', html_content: '<p>x</p>' });
     expect((await previsualizar()).texto).toContain('{{pedidoId}}');
+  });
+
+  it.each(['Prueba', 'test lote 3', 'Demo envío'])('una campaña llamada "%s" no se registra ni se envía', async (nombre) => {
+    const r = await solicitarAccion({ tokenId: 2 }, 'crear_campania', { ...(await pedido()), nombre });
+    expect(r.estado).toBe('rechazada');
+    expect(r.mensaje).toMatch(/previsualizar_campania/);
+    expect(store.insertAccion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sin pedido explícito', undefined],
+    ['un pedido de prueba', 'mandame un mail de prueba de la campaña'],
+    ['un mensaje que no pide mandar', 'armá la campaña para los compradores'],
+  ])('no registra ni envía la campaña con %s', async (_caso, pedido_envio_email) => {
+    const r = await solicitarAccion({ tokenId: 2 }, 'crear_campania', { ...(await pedido()), pedido_envio_email });
+    expect(r.estado).toBe('rechazada');
+    expect(store.insertAccion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sin pedido explícito', undefined, false],
+    ['un pedido de prueba', 'probá mandarle el mail de seguimiento', false],
+    ['un pedido explícito', 'marcalo enviado y mandale el mail de seguimiento', true],
+    ['un mensaje que solo cambia el estado', 'marcalo como enviado con el código de seguimiento TN123', false],
+    ['un mail ya enviado', 'el mail ya fue enviado, marcalo', false],
+    ['otra forma de pedirlo', 'hacé el envío del correo al cliente', true],
+  ])('email de seguimiento con %s', async (_caso, pedido_envio_email, permitido) => {
+    mocked(sequelize.query).mockResolvedValue([{ id: 5, status: 'paid', stock_reserved: 0, total: 1, nombre_cliente: 'Ana' }]);
+    const r = await solicitarAccion({ tokenId: 2 }, 'cambiar_estado_pedido', {
+      pedido_id: 5, estado: 'enviado', codigo_seguimiento: 'TN123', enviar_email: true, pedido_envio_email,
+    });
+    expect(r.estado === 'rechazada').toBe(!permitido);
+    expect(store.insertAccion).toHaveBeenCalledTimes(permitido ? 1 : 0);
   });
 
   it('no registra la campaña sin un código de vista previa válido', async () => {

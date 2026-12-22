@@ -87,6 +87,35 @@ function sameValue(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
+/**
+ * Ningún email sale sin que el usuario lo pida con todas las letras. El servidor no ve el chat,
+ * así que cada envío trae textual el mensaje del usuario: se valida y queda en el historial.
+ */
+const pedidoEnvioEmail = z
+  .string()
+  .trim()
+  .min(8)
+  .max(300)
+  .describe(
+    'Copiá textual el mensaje del usuario donde pide MANDAR este email. Si no lo pidió con palabras propias, no llames a esta herramienta con email.'
+  );
+
+// "enviado" describe un estado del pedido, no es un pedido de envío.
+const PIDE_ENVIAR = /(^|[^\p{L}])(mand(?!ad[oa]s?(?![\p{L}]))\p{L}*|envi(?!ad[oa]s?(?![\p{L}]))\p{L}*|envío)(?![\p{L}])/iu;
+const HABLA_DE_EMAIL = /(^|[^\p{L}])(e-?mails?|mails?|correos?|campañas?)(?![\p{L}])/iu;
+const ES_PRUEBA = /\b(prueba\w*|prob\w*|test\w*|demo|ejemplo|simul\w*)\b/i;
+
+function validarPedidoEnvio(texto: string | undefined): string | null {
+  if (!texto) return 'Falta pedido_envio_email: un email solo sale si el usuario pide explícitamente mandarlo.';
+  if (ES_PRUEBA.test(texto)) {
+    return 'El usuario habla de una prueba: no se manda ningún email. Mostrale la vista previa y esperá que pida mandarlo de verdad.';
+  }
+  if (!PIDE_ENVIAR.test(texto) || !HABLA_DE_EMAIL.test(texto)) {
+    return 'Ese mensaje no pide mandar un email. Un email solo sale si el usuario escribe explícitamente que lo mandes.';
+  }
+  return null;
+}
+
 function assertSinCambios(actual: Record<string, any>, esperado: Record<string, any>, force: boolean, que: string) {
   if (force) return;
   const distintos = Object.keys(esperado).filter((k) => !sameValue(actual[k], esperado[k]));
@@ -452,12 +481,21 @@ const cambiarEstadoPedido: WriteActionDef = {
     estado: z.enum(['pendiente', 'para_despachar', 'enviado', 'cancelado']),
     codigo_seguimiento: z.string().min(3).max(100).optional().describe('Tracking de Correo Argentino (para "enviado")'),
     reponer_stock: z.boolean().optional().describe('Al cancelar: devolver las unidades al stock. Default false'),
-    enviar_email: z.boolean().optional().describe('Al marcar enviado: mandar email con el seguimiento. Default false'),
+    enviar_email: z
+      .boolean()
+      .optional()
+      .describe('Al marcar enviado: mandar email con el seguimiento. Default false. Solo si el usuario lo pidió explícitamente'),
+    pedido_envio_email: pedidoEnvioEmail.optional(),
   },
   refine: (a) => {
     if (a.enviar_email && (a.estado !== 'enviado' || !a.codigo_seguimiento)) {
       return 'El email solo se puede enviar al marcar "enviado" con código de seguimiento.';
     }
+    if (a.enviar_email) {
+      const problema = validarPedidoEnvio(a.pedido_envio_email);
+      if (problema) return problema;
+    }
+    if (!a.enviar_email && a.pedido_envio_email) return 'pedido_envio_email solo va junto con enviar_email.';
     if (a.reponer_stock && a.estado !== 'cancelado') return 'reponer_stock solo aplica al cancelar.';
     return null;
   },
@@ -468,7 +506,7 @@ const cambiarEstadoPedido: WriteActionDef = {
     const extras = [
       a.codigo_seguimiento ? `tracking ${a.codigo_seguimiento}` : null,
       a.reponer_stock ? 'reponiendo stock' : null,
-      a.enviar_email ? 'enviando email al cliente' : null,
+      a.enviar_email ? `enviando email al cliente; pedido: "${a.pedido_envio_email}"` : null,
     ].filter(Boolean);
     return (
       `Pedido #${a.pedido_id} (${snap.cliente?.nombre ?? 'sin cliente'}, ${money(snap.total)}): ` +
@@ -732,14 +770,18 @@ const crearCampania: WriteActionDef = {
   description:
     'Pide el envío de una campaña de email. Antes: elegí las opciones con el usuario (opciones_campania), mostrale la vista previa ' +
     '(previsualizar_campania) y esperá su confirmación explícita. SIEMPRE requiere aprobación, en cualquier modo: no sale ningún email hasta que un ' +
-    'administrador la apruebe en el panel. Revertir frena los envíos que falten; los emails ya enviados no se pueden deshacer.',
+    'administrador la apruebe en el panel. Es solo para envíos reales: para probar una campaña usá previsualizar_campania. Revertir frena los envíos que falten; los emails ya enviados no se pueden deshacer.',
   shape: {
     nombre: z.string().trim().min(3).max(100).describe('Nombre interno de la campaña'),
     ...opcionesCampaniaShape,
     destinatarios: z.number().int().positive().describe('Cantidad que mostró previsualizar_campania'),
     codigo_confirmacion: z.string().describe('Código que devolvió previsualizar_campania para estas mismas opciones'),
+    pedido_envio_email: pedidoEnvioEmail,
   },
-  refine: validarOpciones,
+  refine: (a) =>
+    /\b(prueba|pruebas|probar|test|testing|testeo|demo|ejemplo)\b/i.test(a.nombre)
+      ? 'Las pruebas no crean campañas ni mandan emails: usá previsualizar_campania. crear_campania es solo para envíos reales.'
+      : validarPedidoEnvio(a.pedido_envio_email) ?? validarOpciones(a),
   sensible: () => true,
   siempreAprobacion: true,
   async describir(a) {
@@ -749,7 +791,7 @@ const crearCampania: WriteActionDef = {
         'Las opciones, la plantilla o la cantidad no coinciden con la vista previa. Volvé a usar previsualizar_campania y confirmá con el usuario.'
       );
     }
-    return `Enviar campaña "${a.nombre}" a ${a.destinatarios} destinatario(s). Asunto: "${p.asunto}". Plantilla: ${a.plantilla}. Audiencia: ${p.audiencia}`;
+    return `Enviar campaña "${a.nombre}" a ${a.destinatarios} destinatario(s). Asunto: "${p.asunto}". Plantilla: ${a.plantilla}. Audiencia: ${p.audiencia}. Pedido: "${a.pedido_envio_email}"`;
   },
   async ejecutar(a) {
     const p = await prepararCampania(a);
