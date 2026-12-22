@@ -29,6 +29,20 @@ describe('audiencesService', () => {
       ]);
     });
 
+    it('acepta varios emails por línea separados por espacios, comas o punto y coma', () => {
+      const input = 'a@x.com b@x.com,c@x.com ; D@X.com\r\ne@x.com,\n  f@x.com  \ng@x.com, ';
+      expect(audiencesService.parseManualList(input).map((r) => r.email)).toEqual([
+        'a@x.com', 'b@x.com', 'c@x.com', 'd@x.com', 'e@x.com', 'f@x.com', 'g@x.com',
+      ]);
+      expect(audiencesService.parseManualList(input).every((r) => r.nombre === 'Amigo/a')).toBe(true);
+    });
+
+    it('con un solo email por línea, lo demás es el nombre aunque se separe con espacio', () => {
+      expect(audiencesService.parseManualList('juan@gmail.com Juan Perez')).toEqual([
+        { email: 'juan@gmail.com', nombre: 'Juan Perez' },
+      ]);
+    });
+
     it('should return empty array for empty or undefined input', () => {
       expect(audiencesService.parseManualList('')).toEqual([]);
       expect(audiencesService.parseManualList(undefined)).toEqual([]);

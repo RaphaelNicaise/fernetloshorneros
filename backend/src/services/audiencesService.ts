@@ -17,19 +17,29 @@ export interface AudienceRecipient {
 }
 
 export const audiencesService = {
+  /**
+   * Lee la lista manual. Formatos:
+   *  - "email, nombre" (o "email nombre"): un destinatario por línea, con nombre opcional.
+   *  - Varios emails en una misma línea, separados por espacios, comas o punto y coma:
+   *    cada uno es un destinatario (sin nombre).
+   */
   parseManualList(text?: string): AudienceRecipient[] {
     if (!text) return [];
-    const lines = text.split('\n');
     const results: AudienceRecipient[] = [];
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const parts = trimmed.split(',');
-      const email = parts[0].trim().toLowerCase();
-      const nombre = parts.length > 1 && parts[1].trim() ? parts[1].trim() : 'Amigo/a';
-      if (email.includes('@')) {
-        results.push({ email, nombre });
+    for (const line of text.split(/\r?\n/)) {
+      const partes = line.split(/[\s,;]+/).filter(Boolean);
+      const emails = partes.filter((p) => p.includes('@'));
+      if (emails.length === 0) continue;
+      if (emails.length > 1) {
+        for (const email of emails) results.push({ email: email.toLowerCase(), nombre: 'Amigo/a' });
+        continue;
       }
+      // Un solo email: lo demás de la línea es el nombre.
+      const nombre = line
+        .replace(emails[0], ' ')
+        .replace(/^[\s,;]+|[\s,;]+$/g, '')
+        .replace(/\s+/g, ' ');
+      results.push({ email: emails[0].toLowerCase(), nombre: nombre || 'Amigo/a' });
     }
     return results;
   },

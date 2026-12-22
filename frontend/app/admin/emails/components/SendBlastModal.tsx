@@ -341,7 +341,7 @@ export function SendBlastModal({ templateKey, onClose, onCampaignCreated }: Send
                   value={manualList}
                   onChange={(e) => setManualList(e.target.value)}
                 />
-                <p className="text-xs text-white/40 mt-1">Formato: email, nombre (opcional). Uno por línea.</p>
+                <p className="text-xs text-white/40 mt-1">Uno por línea como «email, nombre» (nombre opcional), o varios emails separados por espacios o comas.</p>
               </div>
             )}
           </div>
