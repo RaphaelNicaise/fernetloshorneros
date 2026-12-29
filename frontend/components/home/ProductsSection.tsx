@@ -1,51 +1,19 @@
-"use client"
+'use client';
 
 import Link from 'next/link';
 import { m } from 'framer-motion';
 import { ProductCard } from '@/components/product-card';
+import { ProductsUnavailable } from '@/components/products-unavailable';
 import { type Product } from '@/lib/api';
 import { fadeUp } from './animations';
 
-const FALLBACK_PRODUCTS: Product[] = [
-  {
-    id: 'fallback-1',
-    name: 'Fernet Los Horneros 750ml',
-    description:
-      'Fernet artesanal elaborado con botánicos seleccionados y madera de roble. Edición clásica.',
-    price: 12500,
-    image: '/storyfernet.webp',
-    status: 'disponible',
-    stock: 50,
-  },
-  {
-    id: 'fallback-2',
-    name: 'Fernet Los Horneros 500ml',
-    description:
-      'La versión compacta de nuestro fernet signature. Ideal para compartir en cualquier ocasión.',
-    price: 8900,
-    image: '/storyfernet.webp',
-    status: 'disponible',
-    stock: 50,
-  },
-  {
-    id: 'fallback-3',
-    name: 'Copa Los Horneros',
-    description: 'Copa de cristal premium con el escudo de Los Horneros grabado. Edición limitada.',
-    price: 4500,
-    image: '/storyfernet.webp',
-    status: 'disponible',
-    stock: 30,
-  },
-];
-
 interface ProductsSectionProps {
-  items: Product[];
-  loading: boolean;
+  products: Product[] | null;
+  failed: boolean;
+  onRetry: () => void;
 }
 
-export function ProductsSection({ items, loading }: ProductsSectionProps) {
-  const displayProducts = items.length > 0 ? items : FALLBACK_PRODUCTS;
-
+export function ProductsSection({ products, failed, onRetry }: ProductsSectionProps) {
   return (
     <section
       id="productos"
@@ -68,10 +36,12 @@ export function ProductsSection({ items, loading }: ProductsSectionProps) {
         </m.div>
 
         <div className="mx-auto grid max-w-5xl gap-7 md:grid-cols-2 lg:grid-cols-3">
-          {loading ? (
-            <p className="col-span-full text-center text-black/50">Cargando…</p>
+          {failed || products?.length === 0 ? (
+            <ProductsUnavailable onRetry={onRetry} />
+          ) : !products ? (
+            <p className="col-span-full text-center text-black/60">Cargando…</p>
           ) : (
-            displayProducts.map((product, index) => (
+            products.map((product, index) => (
               <div
                 key={product.id}
                 className="animate-in fade-in slide-in-from-bottom-4 fill-mode-both duration-700"

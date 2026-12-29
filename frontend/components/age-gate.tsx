@@ -1,181 +1,138 @@
-"use client"
+'use client';
 
-import { useState, useEffect } from "react"
-import { usePathname } from "next/navigation"
-import { motion, AnimatePresence } from "framer-motion"
-import Image from "next/image"
-import { ShieldAlert, ShieldCheck, ArrowRight, ArrowLeft } from "lucide-react"
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import * as Dialog from '@radix-ui/react-dialog';
+import { useCart, type CartItem } from '@/lib/cart-context';
+import { isGlassware } from '@/lib/product-utils';
 
-export function AgeGate() {
-  const [mounted, setMounted] = useState(false)
-  const [isVerified, setIsVerified] = useState(true) // Start as true to prevent server flash
-  const [isRejected, setIsRejected] = useState(false)
-  const pathname = usePathname()
+type NewItem = Omit<CartItem, 'quantity'>;
+type AddToCart = (item: NewItem, options?: { goToCart?: boolean }) => boolean;
 
-  useEffect(() => {
-    setMounted(true)
-    const verified = localStorage.getItem("loshorneros_age_verified")
-    if (verified === "true") {
-      setIsVerified(true)
-    } else {
-      setIsVerified(false)
-    }
-  }, [])
+const STORAGE_KEY = 'loshorneros_age_verified';
+const AddToCartContext = createContext<AddToCart | null>(null);
 
-  // Do not display AgeGate in admin panel or if not mounted
-  if (!mounted || pathname?.startsWith("/admin")) {
-    return null
-  }
+/**
+ * Pide confirmar la edad la primera vez que se agrega una bebida al carrito.
+ * Al confirmar, agrega el producto y lleva al carrito.
+ */
+export function AgeGateProvider({ children }: { children: ReactNode }) {
+  const { addItem } = useCart();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [rejected, setRejected] = useState(false);
+  const pendingItem = useRef<NewItem | null>(null);
+  // Respaldo por si el navegador bloquea localStorage
+  const confirmed = useRef(false);
 
-  const handleConfirmAge = () => {
+  const isVerified = () => {
+    if (confirmed.current) return true;
     try {
-      localStorage.setItem("loshorneros_age_verified", "true")
+      return localStorage.getItem(STORAGE_KEY) === 'true';
     } catch {
-      // Storage might be restricted
+      return false;
     }
-    setIsVerified(true)
-  }
+  };
 
-  const handleRejectAge = () => {
-    setIsRejected(true)
-    if (typeof window !== "undefined") {
-      // If user came from another site, attempt to go back
-      if (window.history.length > 1 && document.referrer && !document.referrer.includes(window.location.host)) {
-        window.history.back()
+  /** Devuelve true si el producto se agregó en el momento, false si falta confirmar la edad. */
+  const addToCart = useCallback<AddToCart>(
+    (item, options) => {
+      if (!isGlassware(item.name) && !isVerified()) {
+        pendingItem.current = item;
+        setRejected(false);
+        setOpen(true);
+        return false;
       }
-    }
-  }
+      addItem(item);
+      if (options?.goToCart) router.push('/cart');
+      return true;
+    },
+    [addItem, router]
+  );
 
-  const handleExitSite = () => {
-    if (typeof window !== "undefined") {
-      if (window.history.length > 1) {
-        window.history.back()
-      } else {
-        window.location.href = "https://www.google.com"
-      }
+  const confirm = () => {
+    confirmed.current = true;
+    try {
+      localStorage.setItem(STORAGE_KEY, 'true');
+    } catch {
+      // Sin localStorage vale solo para esta visita
     }
-  }
+    if (pendingItem.current) addItem(pendingItem.current);
+    pendingItem.current = null;
+    setOpen(false);
+    router.push('/cart');
+  };
 
   return (
-    <AnimatePresence>
-      {!isVerified && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.4, ease: "easeInOut" } }}
-          className="fixed inset-0 z-[99999] flex items-center justify-center bg-[#080705]/95 backdrop-blur-2xl p-4 sm:p-6"
-        >
-          {/* Subtle atmospheric gold glow */}
-          <div className="absolute w-96 h-96 bg-[#AA6F3B]/10 rounded-full blur-3xl pointer-events-none -top-20 -left-20" />
-          <div className="absolute w-96 h-96 bg-[#AA6F3B]/10 rounded-full blur-3xl pointer-events-none -bottom-20 -right-20" />
-
-          <motion.div
-            initial={{ scale: 0.92, opacity: 0, y: 15 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.95, opacity: 0, y: -10 }}
-            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-[#AA6F3B]/30 bg-[#0d0c09] p-7 sm:p-10 text-center shadow-[0_0_60px_rgba(170,111,59,0.18)]"
-          >
-            {/* Header Badge */}
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-black/40 border border-[#AA6F3B]/30 p-2 shadow-inner">
-              <Image
-                src="/logonuevo.webp"
-                alt="Los Horneros Fernet"
-                width={64}
-                height={64}
-                className="brightness-0 invert object-contain"
-                priority
-              />
-            </div>
-
-            {!isRejected ? (
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#AA6F3B]/40 bg-[#AA6F3B]/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-[#AA6F3B] mb-4">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Control de Edad
-                </div>
-
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white mb-3">
-                  ¿Tenés más de 18 años?
-                </h1>
-
-                <p className="text-sm sm:text-base text-neutral-300 mb-8 leading-relaxed">
-                  Para ingresar a este sitio y comprar nuestros productos debés tener la edad legal para consumir bebidas con graduación alcohólica en tu país.
-                </p>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5">
+    <AddToCartContext.Provider value={addToCart}>
+      {children}
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="anim-fade fixed inset-0 z-[120] bg-[#0b0a07]/85" />
+          <Dialog.Content className="anim-rise fixed inset-x-4 top-1/2 z-[121] mx-auto max-w-md -translate-y-1/2 rounded-lg border border-[#c79256]/35 bg-[#15100a] px-6 py-9 text-center text-[#f5f0e6] shadow-2xl focus:outline-none sm:px-10">
+            <Image
+              src="/logonuevo.webp"
+              alt=""
+              width={56}
+              height={56}
+              className="mx-auto mb-5 brightness-0 invert"
+            />
+            <Dialog.Title className="font-serif text-2xl sm:text-3xl">
+              {rejected ? 'No podés comprar alcohol' : '¿Tenés más de 18 años?'}
+            </Dialog.Title>
+            <Dialog.Description className="mt-3 text-base leading-relaxed text-[#f5f0e6]/80">
+              {rejected
+                ? 'La venta de bebidas alcohólicas a menores de 18 años está prohibida por la Ley 24.788.'
+                : 'Para comprar fernet tenés que ser mayor de edad.'}
+            </Dialog.Description>
+            <div className="mt-7 flex flex-col gap-3">
+              {rejected ? (
+                <>
+                  <Dialog.Close className="min-h-12 rounded-full bg-[#c79256] px-6 font-semibold text-[#0b0a07] transition-colors hover:bg-[#d9a86f]">
+                    Volver a la tienda
+                  </Dialog.Close>
                   <button
                     type="button"
-                    onClick={handleConfirmAge}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#AA6F3B] hover:bg-[#8a5a2f] text-white px-7 py-3.5 text-sm font-semibold tracking-wide uppercase transition-all duration-200 hover:shadow-[0_0_25px_rgba(170,111,59,0.5)] active:scale-95"
+                    onClick={() => setRejected(false)}
+                    className="min-h-11 text-sm underline underline-offset-4"
                   >
-                    Sí, soy mayor (+18)
-                    <ArrowRight className="h-4 w-4" />
+                    Me equivoqué, soy mayor
                   </button>
-
+                </>
+              ) : (
+                <>
                   <button
                     type="button"
-                    onClick={handleRejectAge}
-                    className="inline-flex items-center justify-center rounded-full border border-white/20 hover:border-white/40 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white px-6 py-3.5 text-sm font-medium transition-colors"
+                    onClick={confirm}
+                    className="min-h-12 rounded-full bg-[#c79256] px-6 font-semibold text-[#0b0a07] transition-colors hover:bg-[#d9a86f]"
+                  >
+                    Sí, continuar al carrito
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRejected(true)}
+                    className="min-h-11 rounded-full border border-[#f5f0e6]/30 px-6 font-medium transition-colors hover:border-[#f5f0e6]/70"
                   >
                     No, soy menor
                   </button>
-                </div>
-
-                <div className="mt-8 border-t border-white/10 pt-4">
-                  <p className="text-[11px] text-neutral-500 uppercase tracking-wider">
-                    Beber con moderación. Prohibida su venta a menores de 18 años. Ley 24.788.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3 }}
-              >
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-red-400 mb-4">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  Acceso Restringido
-                </div>
-
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-white mb-3">
-                  No podés comprar alcohol
-                </h2>
-
-                <p className="text-sm sm:text-base text-neutral-300 mb-8 leading-relaxed">
-                  Lo sentimos, no podés acceder al sitio web ni adquirir bebidas alcohólicas siendo menor de 18 años, de conformidad con la Ley Nacional N° 24.788.
-                </p>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5">
-                  <button
-                    type="button"
-                    onClick={handleExitSite}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-7 py-3.5 text-sm font-semibold tracking-wide uppercase transition-all duration-200 active:scale-95"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    Salir del sitio
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsRejected(false)}
-                    className="inline-flex items-center justify-center rounded-full border border-white/20 hover:border-white/40 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white px-5 py-3.5 text-xs font-medium transition-colors"
-                  >
-                    ¿Te equivocaste? Volver
-                  </button>
-                </div>
-
-                <div className="mt-8 border-t border-white/10 pt-4">
-                  <p className="text-[11px] text-neutral-500 uppercase tracking-wider">
-                    Cumplimiento normativo Ley Nacional N° 24.788 de Lucha contra el Alcoholismo.
-                  </p>
-                </div>
-              </motion.div>
+                </>
+              )}
+            </div>
+            {!rejected && (
+              <p className="mt-6 text-xs text-[#f5f0e6]/65">
+                Beber con moderación. Prohibida su venta a menores de 18 años. Ley 24.788.
+              </p>
             )}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </AddToCartContext.Provider>
+  );
+}
+
+export function useAddToCart() {
+  const context = useContext(AddToCartContext);
+  if (!context) throw new Error('useAddToCart must be used within AgeGateProvider');
+  return context;
 }

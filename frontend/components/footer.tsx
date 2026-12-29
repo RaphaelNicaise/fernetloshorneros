@@ -5,6 +5,40 @@ import Link from "next/link"
 import { useWaitlistModal } from "@/lib/waitlist-modal-context"
 import { useContactModal } from "@/lib/contact-modal-context"
 
+/** Crédito de la agencia. Al pasar el mouse se encienden los nodos del logo. */
+function RavelCredit() {
+  return (
+    <div className="mt-6 flex justify-center sm:justify-start">
+      <a
+        href="https://ravelsystems.com"
+        target="_blank"
+        rel="noopener"
+        aria-label="Desarrollado por Ravel Systems, abre en otra pestaña"
+        className="group inline-flex min-h-11 items-center gap-3 text-sm text-white/60 transition-colors duration-300 hover:text-white focus-visible:text-white"
+      >
+        Desarrollado por
+        <span className="relative block w-9 transition-transform duration-500 ease-out group-hover:-rotate-6 group-hover:scale-125 group-focus-visible:scale-125">
+          <Image src="/ravel.webp" alt="" width={360} height={316} sizes="72px" className="h-auto w-full" />
+          <svg
+            viewBox="177 218 682 599"
+            aria-hidden
+            className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            <circle cx="747" cy="304" r="36" fill="#00b8c9" />
+            <circle cx="472" cy="423" r="34" fill="#00b8c9" />
+          </svg>
+        </span>
+        <span
+          aria-hidden
+          className="-translate-x-2 opacity-0 transition duration-300 group-hover:translate-x-1 group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:opacity-100"
+        >
+          ↗
+        </span>
+      </a>
+    </div>
+  )
+}
+
 export function Footer() {
   const { open: openWaitlist } = useWaitlistModal()
   const { open: openContact } = useContactModal()
@@ -45,7 +79,7 @@ export function Footer() {
               </li>
               <li>
                 <button type="button" onClick={openContact} className="transition-colors hover:text-[#AA6F3B]">
-                  Contáctanos
+                  Contactanos
                 </button>
               </li>
             </ul>
@@ -55,11 +89,10 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-white/58">
               <li>loshornerosbb@gmail.com</li>
               <li>+54 9 2916 41-5881</li>
-              <li> dev by <a href="https://www.linkedin.com/in/rapha%C3%ABl-nicaise-68025b27a/?locale=es_ES" target="_blank">Raphael Nicaise</a> | <a href="https://landing-ravel.vercel.app/" target="_blank">Ravel</a></li>
             </ul>
           </div>
           <div className="text-center sm:text-left">
-            <h4 className="mb-4 font-semibold text-white">Síguenos</h4>
+            <h4 className="mb-4 font-semibold text-white">Seguinos</h4>
             <div className="flex items-center justify-center sm:justify-start gap-4">
               <a
                 href="https://www.instagram.com/fernetloshorneros/"
@@ -92,16 +125,19 @@ export function Footer() {
             Términos y Condiciones
           </Link>
         </div>
+        <RavelCredit />
       </div>
 
       {/* Firma decorativa al pie */}
       <div className="relative w-full mt-6 select-none pointer-events-none">
-        <img
+        <Image
           src="/firma.webp"
           alt=""
           aria-hidden
-          role="presentation"
-          className="w-full block object-contain opacity-20 -translate-x-8 -translate-y-6"
+          width={2046}
+          height={488}
+          sizes="100vw"
+          className="w-full h-auto block object-contain opacity-20 -translate-x-8 -translate-y-6"
         />
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-b from-transparent to-[#0b0a07]" />
       </div>

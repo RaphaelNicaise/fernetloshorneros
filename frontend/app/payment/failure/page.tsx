@@ -41,7 +41,7 @@ function PaymentFailureContent() {
         Pago Rechazado
       </h1>
       <p className="text-muted-foreground mb-8">
-        Lo sentimos, tu pago no pudo ser procesado. Por favor, intenta nuevamente o utiliza
+        Lo sentimos, tu pago no pudo ser procesado. Por favor, intentá de nuevo o usá
         otro método de pago.
       </p>
       <div className="flex flex-col sm:flex-row gap-4 justify-center">

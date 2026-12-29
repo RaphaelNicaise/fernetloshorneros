@@ -44,6 +44,14 @@ const EXTERNAL_ITEMS = [
 ]
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-admin className="contents">
+      <AdminShell>{children}</AdminShell>
+    </div>
+  )
+}
+
+function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
   const [checked, setChecked] = useState(false)

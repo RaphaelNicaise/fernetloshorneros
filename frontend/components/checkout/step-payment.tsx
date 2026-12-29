@@ -73,7 +73,7 @@ export function StepPayment({ items, shipping, coupon, total, onBack }: StepPaym
       } catch (err: any) {
         if (!cancelled) {
           console.error("[PaymentBrick] Error creando preferencia:", err)
-          setError(err.response?.data?.error || "Error al preparar el formulario de pago. Intenta nuevamente.")
+          setError(err.response?.data?.error || "Error al preparar el formulario de pago. Intentá de nuevo.")
         }
       } finally {
         if (!cancelled) {
@@ -124,21 +124,21 @@ export function StepPayment({ items, shipping, coupon, total, onBack }: StepPaym
         router.push("/payment/pending")
       } else {
         const errorMessages: Record<string, string> = {
-          cc_rejected_bad_filled_card_number: "Revisa el número de tarjeta.",
-          cc_rejected_bad_filled_date: "Revisa la fecha de vencimiento.",
-          cc_rejected_bad_filled_security_code: "Revisa el código de seguridad.",
-          cc_rejected_bad_filled_other: "Revisa los datos de la tarjeta.",
+          cc_rejected_bad_filled_card_number: "Revisá el número de tarjeta.",
+          cc_rejected_bad_filled_date: "Revisá la fecha de vencimiento.",
+          cc_rejected_bad_filled_security_code: "Revisá el código de seguridad.",
+          cc_rejected_bad_filled_other: "Revisá los datos de la tarjeta.",
           cc_rejected_insufficient_amount: "Fondos insuficientes.",
-          cc_rejected_call_for_authorize: "Debes autorizar el pago con tu banco.",
+          cc_rejected_call_for_authorize: "Tenés que autorizar el pago con tu banco.",
           cc_rejected_card_disabled: "La tarjeta no está habilitada. Llama a tu banco.",
           cc_rejected_max_attempts: "Llegaste al límite de intentos permitidos.",
         }
-        setError(errorMessages[status_detail] || "El pago no pudo ser procesado. Intenta con otro medio de pago.")
+        setError(errorMessages[status_detail] || "El pago no pudo ser procesado. Intentá con otro medio de pago.")
         setIsProcessing(false)
       }
     } catch (err: any) {
       console.error("[PaymentBrick] Error procesando:", err)
-      setError(err.response?.data?.error || "Ocurrió un error al procesar el pago. Intenta nuevamente.")
+      setError(err.response?.data?.error || "Ocurrió un error al procesar el pago. Intentá de nuevo.")
       setIsProcessing(false)
     }
   }

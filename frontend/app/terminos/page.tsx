@@ -18,12 +18,12 @@ export default function TerminosPage() {
             
             <div className="prose prose-stone max-w-none space-y-6 text-black/70">
               <p>
-                Bienvenido a Fernet Los Horneros. Al acceder y utilizar este sitio web, aceptas cumplir con los siguientes términos y condiciones de uso, que junto con nuestra política de privacidad rigen la relación de Fernet Los Horneros contigo en relación a este sitio web.
+                Bienvenido a Fernet Los Horneros. Al acceder y utilizar este sitio web, aceptás cumplir con los siguientes términos y condiciones de uso, que junto con nuestra política de privacidad rigen la relación de Fernet Los Horneros con vos en relación a este sitio web.
               </p>
 
               <h2 className="font-serif text-2xl font-semibold text-[#0b0a07]">1. Restricción de Edad</h2>
               <p>
-                El acceso a este sitio y la compra de nuestros productos están estrictamente restringidos a personas mayores de 18 años. Al utilizar este sitio, declaras y garantizas que tienes al menos 18 años de edad.
+                El acceso a este sitio y la compra de nuestros productos están estrictamente restringidos a personas mayores de 18 años. Al utilizar este sitio, declarás y garantizás que tenés al menos 18 años de edad.
               </p>
 
               <h2 className="font-serif text-2xl font-semibold text-[#0b0a07]">2. Preventa y Listas de Espera</h2>
@@ -48,7 +48,7 @@ export default function TerminosPage() {
 
               <h2 className="font-serif text-2xl font-semibold text-[#0b0a07]">6. Contacto</h2>
               <p>
-                Para cualquier duda o consulta sobre estos términos, por favor contáctanos a través de nuestro formulario en la sección de contacto o al correo loshornerosbb@gmail.com.
+                Para cualquier duda o consulta sobre estos términos, por favor contactanos a través de nuestro formulario en la sección de contacto o al correo loshornerosbb@gmail.com.
               </p>
               
               <p className="pt-8 text-sm italic">Última actualización: Junio de 2026</p>

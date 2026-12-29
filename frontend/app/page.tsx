@@ -1,27 +1,9 @@
-"use client"
+import HomePageClient from '@/components/home-page-client';
+import { getInitialProducts } from '@/lib/products-server';
 
-import dynamic from "next/dynamic"
-import Image from "next/image"
+// El precio y el stock tienen que ser los del momento
+export const dynamic = 'force-dynamic';
 
-const HomePageContent = dynamic(() => import("@/components/home-page-client"), {
-  ssr: false,
-  loading: () => (
-    <div className="relative min-h-screen bg-[#0b0a07] flex flex-col items-center justify-center gap-4">
-      <Image
-        src="/logonuevo.webp"
-        alt="Los Horneros"
-        width={80}
-        height={80}
-        className="animate-pulse brightness-0 invert"
-        priority
-      />
-      <div className="text-[#aa825e] font-serif text-sm sm:text-base animate-pulse tracking-[0.2em] uppercase">
-        Cargando Los Horneros...
-      </div>
-    </div>
-  )
-})
-
-export default function HomePage() {
-  return <HomePageContent />
+export default async function HomePage() {
+  return <HomePageClient initialProducts={await getInitialProducts()} />;
 }

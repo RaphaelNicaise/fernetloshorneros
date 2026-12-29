@@ -95,8 +95,8 @@ export function getImageSrc(src: string) {
   return src;
 }
 
-export async function fetchProducts(): Promise<Product[]> {
-  const res = await fetch(`${API_BASE_URL}/products`, { cache: 'no-store' });
+export async function fetchProducts(init?: RequestInit): Promise<Product[]> {
+  const res = await fetch(`${API_BASE_URL}/products`, { cache: 'no-store', ...init });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const raw = await res.json();
   // Aceptamos objetos parcialmente tipados y normalizamos

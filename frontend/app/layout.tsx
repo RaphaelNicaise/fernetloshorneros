@@ -4,14 +4,14 @@ import { Cinzel_Decorative, Montserrat } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/app/providers"
 import { Toaster } from "@/components/ui/toaster"
-import { LoadingScreen } from "@/components/loading-screen"
+import { DESCORCHE_SCRIPT } from "@/components/home/descorche-script"
 
 const cinzelDecorative = Cinzel_Decorative({
   weight: ["400", "700", "900"],
   subsets: ["latin"],
-  variable: "--font-serif",
+  variable: "--font-cinzel",
 })
-const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-sans" })
+const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat" })
 
 const SITE_URL = "https://fernetloshorneros.com"
 const OG_IMAGE = `${SITE_URL}/fernet1.webp`
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s | Los Horneros Fernet",
   },
   description:
-    "Fernet artesanal argentino elaborado con más de 20 hierbas seleccionadas. Lote 2 en preventa — solo 2000 botellas numeradas.",
+    "Fernet artesanal de la Región Pampeana, elaborado con más de 20 hierbas seleccionadas, en lotes limitados y numerados. Botella de 750 ml.",
   keywords: [
     "fernet artesanal",
     "fernet argentino",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Los Horneros Fernet — Artesanal Argentino",
     description:
-      "Fernet artesanal elaborado con más de 20 hierbas seleccionadas. Lote 2 en preventa — solo 2000 botellas numeradas.",
+      "Fernet artesanal de la Región Pampeana, elaborado con más de 20 hierbas seleccionadas, en lotes limitados y numerados.",
     url: SITE_URL,
     siteName: "Los Horneros Fernet",
     locale: "es_AR",
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Los Horneros Fernet — Artesanal Argentino",
-    description: "Solo 2000 botellas numeradas.",
+    description: "Fernet artesanal de la Región Pampeana, en lotes limitados y numerados.",
     images: [OG_IMAGE],
   },
   robots: { index: true, follow: true },
@@ -67,8 +67,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es">
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${cinzelDecorative.variable} ${montserrat.variable}`}
+    >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: DESCORCHE_SCRIPT }} />
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add_shopping_cart"
@@ -92,8 +97,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body suppressHydrationWarning className={`${cinzelDecorative.variable} ${montserrat.variable} font-sans antialiased`}>
-        <LoadingScreen />
+      <body suppressHydrationWarning className="font-sans antialiased">
         <Providers>
           {children}
           <Toaster />
