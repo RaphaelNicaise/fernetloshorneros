@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useCart } from "@/lib/cart-context"
+import { useAddToCart } from "@/components/age-gate"
 import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
 import Link from "next/link"
@@ -15,13 +16,9 @@ import { StepCouponSummary, type CouponData } from "@/components/checkout/step-c
 import { StepPayment } from "@/components/checkout/step-payment"
 import { OrderSummarySidebar } from "@/components/checkout/order-summary-sidebar"
 
-const FALLBACK_PRODUCTS: Product[] = [
-  { id: 'fallback-1', name: 'Fernet Los Horneros 750ml', description: 'Fernet artesanal', price: 12500, image: '/storyfernet.webp', status: 'disponible', stock: 50 },
-  { id: 'fallback-2', name: 'Fernet Los Horneros 500ml', description: 'Versión compacta', price: 8900, image: '/storyfernet.webp', status: 'disponible', stock: 50 },
-]
-
 export default function CartPage() {
-  const { items, removeItem, updateQuantity, clearCart, totalPrice, addItem } = useCart()
+  const { items, removeItem, updateQuantity, clearCart, totalPrice } = useCart()
+  const addToCart = useAddToCart()
   const [minPurchaseAmount, setMinPurchaseAmount] = useState(0)
   const [catalog, setCatalog] = useState<Product[]>([])
 
@@ -53,9 +50,9 @@ export default function CartPage() {
     const loadCatalog = async () => {
       try {
         const data = await fetchProducts()
-        setCatalog(data.length > 0 ? data : FALLBACK_PRODUCTS)
+        setCatalog(data)
       } catch {
-        setCatalog(FALLBACK_PRODUCTS)
+        // Sin catálogo no se muestran recomendados
       }
     }
     fetchMinPurchaseAmount()
@@ -90,7 +87,7 @@ export default function CartPage() {
                 </svg>
               </div>
               <h1 className="text-foreground mb-4 font-serif text-3xl font-bold">Tu Carrito está Vacío</h1>
-              <p className="text-muted-foreground mb-8">Parece que aún no has agregado productos a tu carrito. Explora nuestra tienda.</p>
+              <p className="text-muted-foreground mb-8">Parece que todavía no agregaste productos a tu carrito. Mirá nuestra tienda.</p>
               <Link
                 href="/productos"
                 className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex transform-gpu items-center justify-center rounded-lg px-6 py-3 font-semibold transition-all duration-200 hover:scale-105 active:scale-95"
@@ -141,7 +138,7 @@ export default function CartPage() {
                     items={items}
                     updateQuantity={updateQuantity}
                     removeItem={removeItem}
-                    addItem={addItem}
+                    addItem={addToCart}
                     totalPrice={totalPrice}
                     minPurchaseAmount={minPurchaseAmount}
                     recommended={recommended}

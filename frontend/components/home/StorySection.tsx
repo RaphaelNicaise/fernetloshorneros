@@ -1,4 +1,4 @@
-"use client"
+'use client';
 
 import { useState } from 'react';
 import Image from 'next/image';
@@ -10,7 +10,10 @@ export function StorySection() {
   const [expanded2, setExpanded2] = useState(false);
 
   return (
-    <section className="relative overflow-hidden bg-[#0b0a07] px-4 py-14 sm:py-28">
+    <section
+      id="historia"
+      className="relative scroll-mt-10 overflow-hidden bg-[#0b0a07] px-4 py-14 sm:py-28"
+    >
       <div className="absolute top-0 left-0 h-1 w-full bg-gradient-to-r from-transparent via-[#AA6F3B]/30 to-transparent" />
       <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-transparent via-[#AA6F3B]/30 to-transparent" />
 
@@ -52,10 +55,10 @@ export function StorySection() {
             <div className="max-w-prose space-y-4 text-base leading-relaxed text-[#e8e0d0] sm:text-lg">
               <div className={`space-y-4 ${expanded1 ? '' : 'line-clamp-5 sm:line-clamp-none'}`}>
                 <p>
-                  Dicen que el hornero ama una sola vez, y que con ese amor construye su nido
-                  para siempre. Cada rama, cada pedacito de barro, es una muestra de su
-                  dedicación y su paciencia. Así también nace este fernet, fiel a sus raíces
-                  pampeanas, creado con respeto por la tierra y por las manos que lo elaboran.
+                  Dicen que el hornero ama una sola vez, y que con ese amor construye su nido para
+                  siempre. Cada rama, cada pedacito de barro, es una muestra de su dedicación y su
+                  paciencia. Así también nace este fernet, fiel a sus raíces pampeanas, creado con
+                  respeto por la tierra y por las manos que lo elaboran.
                 </p>
                 <p>
                   Es un fernet hecho sin apuro, pensado para acompañar los momentos que dejan
@@ -63,9 +66,9 @@ export function StorySection() {
                   construyen con el tiempo, con historias, risas y silencios.
                 </p>
                 <p>
-                  Como el hornero, que levanta su casa mirando al horizonte, este fernet
-                  celebra lo nuestro: la perseverancia, la amistad y ese amor que no se
-                  suelta, porque cuando algo está hecho con alma, dura para siempre.
+                  Como el hornero, que levanta su casa mirando al horizonte, este fernet celebra lo
+                  nuestro: la perseverancia, la amistad y ese amor que no se suelta, porque cuando
+                  algo está hecho con alma, dura para siempre.
                 </p>
               </div>
               <button
@@ -109,16 +112,15 @@ export function StorySection() {
             <div className="max-w-prose space-y-4 text-base leading-relaxed text-[#e8e0d0] sm:text-lg">
               <div className={`space-y-4 ${expanded2 ? '' : 'line-clamp-5 sm:line-clamp-none'}`}>
                 <p>
-                  En la Familia Redruello entendemos el fernet como una estructura de capas.
-                  Bajo el nombre de Los Horneros, hemos desarrollado un destilado de autor que
-                  prioriza la riqueza aromática y la persistencia de las maderas nobles.
+                  En la Familia Redruello entendemos el fernet como una estructura de capas. Bajo el
+                  nombre de Los Horneros, hemos desarrollado un destilado de autor que prioriza la
+                  riqueza aromática y la persistencia de las maderas nobles.
                 </p>
                 <p>
-                  Nos alejamos de las fórmulas masivas para centrarnos en la precisión del
-                  lote pequeño. Cada botella es un testimonio de nuestra interpretación de la
-                  herencia herbal: una mezcla donde el amargor convive con la calidez de las
-                  especias y la elegancia de los campos de lavanda. La técnica al servicio del
-                  paladar.
+                  Nos alejamos de las fórmulas masivas para centrarnos en la precisión del lote
+                  pequeño. Cada botella es un testimonio de nuestra interpretación de la herencia
+                  herbal: una mezcla donde el amargor convive con la calidez de las especias y la
+                  elegancia de los campos de lavanda. La técnica al servicio del paladar.
                 </p>
               </div>
               <button

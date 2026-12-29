@@ -195,16 +195,16 @@ export function WaitlistModal() {
 						<div className="pointer-events-none absolute left-1/2 top-0 h-32 w-64 -translate-x-1/2 bg-[#aa825e]/15 blur-3xl" />
 
 						<div className="bg-gradient-to-r from-[#aa825e] via-[#c99f7a] to-[#aa825e] px-4 py-2.5 text-center text-sm font-semibold text-[#1a1208] shadow-sm">
-							Recibí descuentos exclusivos anotándote en la lista de espera!
+							¡Anotate y recibí acceso anticipado y descuentos exclusivos!
 						</div>
 
 						<div className="relative border-b border-[#aa825e]/20 px-6 pb-4 pt-5">
 							<div className="flex items-start justify-between gap-4">
 								<div>
-									<p className="mb-1 text-xs font-semibold uppercase tracking-[0.25em] text-[#aa825e]">Preventa · Lote 2</p>
+									<p className="mb-1 text-xs font-semibold uppercase tracking-[0.25em] text-[#aa825e]">Próximo lote</p>
 									<h2 className="font-serif text-2xl font-bold text-[#f5f0e6]">Lista de Espera</h2>
 									<p className="mt-1 text-sm leading-snug text-[#f5f0e6]/60">
-										Solo 2000 botellas.
+										Enterate antes cuando salga.
 									</p>
 								</div>
 								<button
@@ -230,7 +230,7 @@ export function WaitlistModal() {
 										</motion.div>
 										<h3 className="mb-2 font-serif text-xl font-bold text-[#f5f0e6]">¡Estás adentro!</h3>
 										<p className="mx-auto max-w-xs text-sm leading-relaxed text-[#f5f0e6]/70">
-											Te vamos a avisar cuando el Lote 2 esté listo. Bienvenido a la familia Horneros.
+											Te vamos a avisar cuando salga el próximo lote. Bienvenido a la familia Horneros.
 										</p>
 										<button
 											onClick={handleClose}
@@ -311,7 +311,7 @@ export function WaitlistModal() {
 											<button
 												type="submit"
 												disabled={isSubmitting}
-												className="inline-flex w-full items-center justify-center rounded-full bg-[#aa825e] px-6 py-3.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-[#b78d68] disabled:cursor-not-allowed disabled:opacity-60"
+												className="inline-flex w-full items-center justify-center rounded-full bg-[#c79256] px-6 py-3.5 text-sm font-semibold text-[#0b0a07] transition-all duration-200 hover:bg-[#d9a86f] disabled:cursor-not-allowed disabled:opacity-60"
 											>
 												{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unirme a la lista de espera"}
 											</button>

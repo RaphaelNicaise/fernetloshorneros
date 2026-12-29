@@ -1,10 +1,12 @@
 'use client';
 
-import { useCart } from '@/lib/cart-context';
+import { useAddToCart } from '@/components/age-gate';
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import { getImageSrc } from '@/lib/api';
+import { formatPrice, toCartItem } from '@/lib/product-utils';
+import { useWaitlistModal } from '@/lib/waitlist-modal-context';
 import { toast } from '@/hooks/use-toast';
 
 import Image from 'next/image';
@@ -26,7 +28,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addItem } = useCart();
+  const addToCart = useAddToCart();
+  const { open: openWaitlist } = useWaitlistModal();
   const [isAdding, setIsAdding] = useState(false);
   const isAvailable = (product.status ?? 'disponible') === 'disponible';
   const hasStock = (product.stock ?? 0) > 0;
@@ -51,20 +54,14 @@ export function ProductCard({ product }: ProductCardProps) {
       return;
     }
 
-    addItem({
-      id: product.id,
-      name: product.name,
-      price: Number.isFinite(priceNumber) ? priceNumber : 0,
-      image: getImageSrc(product.image),
-      limite: product.limite,
-      stock: product.stock,
-    });
+    // Si falta confirmar la edad, el diálogo agrega el producto y lleva al carrito
+    if (!addToCart(toCartItem(product))) return;
     setIsAdding(true);
     setTimeout(() => setIsAdding(false), 1000);
   };
 
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-[1.6rem] border border-black/10 bg-white shadow-sm transition-transform duration-300 transform-gpu hover:-translate-y-1 hover:shadow-md">
+    <div className="group flex h-full transform-gpu flex-col overflow-hidden rounded-[1.6rem] border border-black/10 bg-white shadow-sm transition-transform duration-300 hover:-translate-y-1 hover:shadow-md">
       <div className="relative h-72 overflow-hidden bg-[#0b0a07]">
         <Image
           src={getImageSrc(product.image) || '/placeholder.svg'}
@@ -72,7 +69,7 @@ export function ProductCard({ product }: ProductCardProps) {
           fill
           unoptimized
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-500 transform-gpu group-hover:scale-105"
+          className="transform-gpu object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0a07]/80 via-transparent to-transparent" />
         <div className="absolute top-4 right-4 left-4 flex items-center justify-between gap-3">
@@ -104,52 +101,56 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
         <p className="mb-6 text-sm leading-relaxed text-black/62">{product.description}</p>
         <div className="mt-auto flex items-end justify-between gap-4">
-          <span className="text-2xl font-bold text-[#0b0a07]">
-            {Number.isFinite(priceNumber)
-              ? priceNumber.toLocaleString('es-AR', {
-                  style: 'currency',
-                  currency: 'ARS',
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 0,
-                })
-              : '-'}
+          <span className="font-serif text-[28px] leading-none text-[#0b0a07]">
+            {formatPrice(priceNumber)}
           </span>
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleAddToCart}
-              disabled={isAdding || !isAvailable || !hasStock}
-              aria-label="Agregar al carrito"
-              className={`inline-flex h-12 w-12 items-center justify-center rounded-full border font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#6B5743]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                isAdding
-                  ? 'border-[#6B5743] bg-[#6B5743] text-white'
-                  : 'border-black bg-black text-white hover:border-[#6B5743] hover:bg-[#6B5743] disabled:border-black/12 disabled:bg-black/10 disabled:text-black/30'
-              }`}
-            >
-              <span className="relative inline-flex h-5 w-5 items-center justify-center">
-                {/* Carrito */}
-                <span
-                  className={clsx(
-                    'absolute inset-0 flex items-center justify-center transition-all duration-200',
-                    isAdding ? 'scale-75 rotate-90 opacity-0' : 'scale-100 rotate-0 opacity-100'
-                  )}
-                  aria-hidden={isAdding}
-                >
-                  <span className="material-symbols-outlined translate-y-[1px] align-middle text-[20px] leading-none">
-                    add_shopping_cart
+            {isAvailable && hasStock ? (
+              <button
+                onClick={handleAddToCart}
+                disabled={isAdding}
+                aria-label="Agregar al carrito"
+                className={`inline-flex h-12 w-12 items-center justify-center rounded-full border font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#6B5743]/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                  isAdding
+                    ? 'border-[#6B5743] bg-[#6B5743] text-white'
+                    : 'border-black bg-black text-white hover:border-[#6B5743] hover:bg-[#6B5743] disabled:border-black/12 disabled:bg-black/10 disabled:text-black/30'
+                }`}
+              >
+                <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                  {/* Carrito */}
+                  <span
+                    className={clsx(
+                      'absolute inset-0 flex items-center justify-center transition-all duration-200',
+                      isAdding ? 'scale-75 rotate-90 opacity-0' : 'scale-100 rotate-0 opacity-100'
+                    )}
+                    aria-hidden={isAdding}
+                  >
+                    <span className="material-symbols-outlined translate-y-[1px] align-middle text-[20px] leading-none">
+                      add_shopping_cart
+                    </span>
+                  </span>
+                  {/* Check */}
+                  <span
+                    className={clsx(
+                      'absolute inset-0 flex items-center justify-center transition-all duration-200',
+                      isAdding ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-90 opacity-0'
+                    )}
+                    aria-hidden={!isAdding}
+                  >
+                    <Check className="h-5 w-5 translate-y-[1px] text-white" />
                   </span>
                 </span>
-                {/* Check */}
-                <span
-                  className={clsx(
-                    'absolute inset-0 flex items-center justify-center transition-all duration-200',
-                    isAdding ? 'scale-100 rotate-0 opacity-100' : 'scale-75 -rotate-90 opacity-0'
-                  )}
-                  aria-hidden={!isAdding}
-                >
-                  <Check className="h-5 w-5 translate-y-[1px] text-white" />
-                </span>
-              </span>
-            </button>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openWaitlist}
+                aria-label={`Avisame cuando vuelva ${product.name}`}
+                className="min-h-12 rounded-full border border-black bg-black px-5 text-sm font-semibold text-white transition-colors duration-200 hover:border-[#6B5743] hover:bg-[#6B5743] focus-visible:ring-2 focus-visible:ring-[#6B5743]/30 focus-visible:outline-none"
+              >
+                Avisame
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -75,8 +75,8 @@
 }
 
 @theme inline {
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-serif: "Cinzel Decorative", Georgia, serif;
+  --font-sans: var(--font-montserrat), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-cinzel), Georgia, serif;
 
   --color-primary: #c79256;
   --color-secondary: #f5ede0;
@@ -260,3 +260,137 @@
   overflow: visible;
 }
 
+
+/* El panel de administración sigue con la letra del sistema */
+body:has([data-admin]) {
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* Entradas cortas para menús y diálogos */
+@keyframes anim-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes anim-rise {
+  from {
+    opacity: 0;
+    margin-top: 16px;
+  }
+}
+@keyframes anim-menu {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.anim-fade {
+  animation: anim-fade 0.25s ease-out;
+}
+.anim-rise {
+  animation: anim-rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anim-menu {
+  animation: anim-menu 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+/* El descorche: entrada de la portada (components/home/Descorche.tsx) */
+@property --boca {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+.descorche {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  animation: descorche-fin 0.01s 2.2s forwards;
+}
+html[data-descorche="visto"] .descorche {
+  display: none;
+}
+.descorche-telon {
+  position: absolute;
+  inset: 0;
+  background: #0b0a07;
+  -webkit-mask: radial-gradient(circle, transparent var(--boca), #000 calc(var(--boca) + 0.5%));
+  mask: radial-gradient(circle, transparent var(--boca), #000 calc(var(--boca) + 0.5%));
+  animation: descorche-abre 0.9s 1.3s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+.descorche-corcho {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(110px, 11vw, 150px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #efe3cd, #cdb894 70%, #b59f79);
+  animation:
+    descorche-gira 1s both,
+    descorche-salta 0.5s 1.02s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+.descorche-corcho i {
+  display: grid;
+  place-items: center;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #24211c;
+}
+.descorche-corcho span {
+  width: 55%;
+  aspect-ratio: 270 / 245;
+  background: #e8dcc5;
+  -webkit-mask: url(/hornero-silueta.png) center / contain no-repeat;
+  mask: url(/hornero-silueta.png) center / contain no-repeat;
+}
+@keyframes descorche-abre {
+  from {
+    --boca: -1%;
+  }
+  to {
+    --boca: 110%;
+  }
+}
+@keyframes descorche-gira {
+  0% {
+    transform: scale(0.9);
+  }
+  30% {
+    transform: rotate(-28deg);
+  }
+  60% {
+    transform: rotate(16deg);
+  }
+  100% {
+    transform: scale(1.06) rotate(-30deg);
+  }
+}
+@keyframes descorche-salta {
+  to {
+    transform: translateY(-55vh) rotate(-110deg);
+    opacity: 0;
+  }
+}
+@keyframes descorche-fin {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .descorche {
+    display: none;
+  }
+  .anim-fade,
+  .anim-rise,
+  .anim-menu {
+    animation: none;
+  }
+}
